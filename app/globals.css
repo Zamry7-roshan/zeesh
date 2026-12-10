@@ -1,26 +1,109 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/*
+ * ZEESH: warm black, amber light, gold lettering.
+ * Taken from the bottles: dark glass, a glow of colour, gold print.
+ */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-ink: #070504;
+  --color-charcoal: #15100c;
+  --color-brass: #c9a258;
+  --color-gold-light: #ecd39c;
+  --color-vellum: #f4ecdd;
+  --color-smoke: #a3978a;
+
+  --font-display: var(--font-bodoni), "Bodoni 72", Didot, serif;
+  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--color-ink);
+  color: var(--color-vellum);
+  scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+::selection {
+  background: var(--color-brass);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 1.5px solid var(--color-brass);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+/* Gold foil lettering, like the bottle labels */
+.gold-text {
+  color: transparent;
+  background-image: linear-gradient(176deg, #f3dda8 0%, #d4ad62 42%, #a9792f 58%, #e6c784 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+/* Primary button: a gold bar with a slow light sweep on hover */
+.btn-gold {
+  position: relative;
+  overflow: hidden;
+  background-image: linear-gradient(180deg, #e9cd8f 0%, #c9a258 55%, #a77c35 100%);
+  color: #1a1008;
+  box-shadow: 0 0 0 1px rgb(255 230 180 / 0.25) inset, 0 10px 40px -12px rgb(201 162 88 / 0.55);
+  transition: box-shadow 0.4s ease, transform 0.4s ease;
+}
+.btn-gold::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.45) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.9s ease;
+}
+.btn-gold:hover::after {
+  transform: translateX(120%);
+}
+.btn-gold:hover {
+  box-shadow: 0 0 0 1px rgb(255 230 180 / 0.4) inset, 0 14px 50px -10px rgb(201 162 88 / 0.75);
+}
+
+/* Secondary: hairline gold outline */
+.btn-line {
+  border: 1px solid rgb(201 162 88 / 0.55);
+  color: var(--color-gold-light);
+  transition: background-color 0.4s ease, color 0.4s ease, border-color 0.4s ease;
+}
+.btn-line:hover {
+  background-color: rgb(201 162 88 / 0.12);
+  border-color: var(--color-brass);
+}
+
+/* Cinematic edge darkening over the 3D scene */
+.vignette {
+  background:
+    radial-gradient(120% 90% at 50% 42%, transparent 55%, rgb(4 3 2 / 0.75) 100%),
+    linear-gradient(180deg, rgb(4 3 2 / 0.55) 0%, transparent 16%, transparent 62%, rgb(4 3 2 / 0.85) 100%);
+}
+
+@keyframes scrollhint {
+  0% { transform: translateY(-100%); }
+  60%, 100% { transform: translateY(320%); }
+}
+
+@keyframes breathe {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+  .btn-gold::after { display: none; }
 }

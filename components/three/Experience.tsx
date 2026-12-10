@@ -1,0 +1,81 @@
+"use client";
+
+import { Suspense, useCallback, useRef, useState } from "react";
+import { Canvas } from "@react-three/fiber";
+import * as THREE from "three";
+import PerfumeScene from "./PerfumeScene";
+import StoryOverlay, { type StoryOverlayHandle } from "@/components/ui/StoryOverlay";
+import { sceneIndexAt } from "@/lib/story";
+import Monogram from "@/components/ui/Monogram";
+
+export default function Experience() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const overlayRef = useRef<StoryOverlayHandle>(null);
+  const [ready, setReady] = useState(false);
+
+  // Called by the timeline on every update; only touches the overlay
+  // when the scene actually changes (no React re-render).
+  const handleTime = useCallback((time: number, duration: number) => {
+    overlayRef.current?.show(sceneIndexAt(time));
+    overlayRef.current?.setProgress(duration ? time / duration : 0);
+  }, []);
+  const handleReady = useCallback(() => setReady(true), []);
+
+  const mobile = typeof window !== "undefined" && window.innerWidth < 768;
+
+  return (
+    <section
+      ref={sectionRef}
+      id="experience"
+      aria-label="The ZEESH collection, revealed as you scroll"
+      className="relative h-[1000vh] bg-ink"
+    >
+      <div className="sticky top-0 h-[100svh] overflow-hidden">
+        {/* Shown while loading; the 3D backdrop takes over once the scene is ready */}
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(45%_50%_at_50%_42%,#3a2614_0%,#140d08_58%,#050403_100%)] max-md:bg-[radial-gradient(80%_42%_at_50%_40%,#3a2614_0%,#140d08_58%,#050403_100%)]" />
+
+        {/* The scene fades up from black once the models are ready */}
+        <div
+          className={`absolute inset-0 transition-opacity duration-[1600ms] ease-out ${
+            ready ? "opacity-100" : "opacity-0"
+          }`}
+        >
+          <Canvas
+            camera={{ position: [0, 0.12, 4.1], fov: 36, near: 0.3, far: 30 }}
+            dpr={mobile ? [1, 1.5] : [1, 2]} // higher resolution keeps thin edges steady
+            gl={{
+              antialias: true, // keeps thin gold trims from shimmering on phones too
+              // Much finer depth precision, so surfaces that sit very close
+              // together in the models don't flicker against each other.
+              logarithmicDepthBuffer: true,
+              alpha: true,
+              powerPreference: "high-performance",
+              toneMapping: THREE.ACESFilmicToneMapping,
+              toneMappingExposure: 1.05,
+            }}
+          >
+            <Suspense fallback={null}>
+              <PerfumeScene
+                sectionRef={sectionRef}
+                onTime={handleTime}
+                onReady={handleReady}
+              />
+            </Suspense>
+          </Canvas>
+        </div>
+
+        {/* Cinematic edge darkening */}
+        <div aria-hidden className="vignette pointer-events-none absolute inset-0" />
+
+        <StoryOverlay ref={overlayRef} />
+
+        {!ready && (
+          <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-5">
+            <Monogram className="h-12 w-12 animate-[breathe_2.4s_ease-in-out_infinite] text-brass" />
+            <p className="text-[0.8125rem] tracking-[0.06em] text-smoke">Preparing the collection</p>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
