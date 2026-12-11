@@ -85,13 +85,15 @@ export function applyBottleFinish(bottles: BottleRig[], glass: GlassSpec[]) {
       color: "#ffffff",
       vertexColors: true, // the gradient (and its alpha) lives in the vertex colours
       transparent: true,
+      // The long white stripe was the scene's lights mirrored by the glossy glass
+      // (a sharp highlight running down a cylinder). The lights stay as they are;
+      // the glass is just less mirror-like, so the stripe spreads into a soft
+      // sheen and the white label text stays readable.
       metalness: 0,
-      roughness: 0.05,
-      clearcoat: 0.6,
-      clearcoatRoughness: 0.06,
-      specularIntensity: 0.6,
-      // Same lights, smaller reflection: a soft sheen instead of a white stripe over the label.
-      envMapIntensity: 0.45,
+      roughness: 0.38,
+      clearcoat: 0,
+      specularIntensity: 0.5,
+      envMapIntensity: 0.14,
     });
     // Let the coloured lower part glow softly, as if lit from within.
     body.onBeforeCompile = (shader: { fragmentShader: string }) => {

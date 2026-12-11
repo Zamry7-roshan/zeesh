@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
+import { PerformanceMonitor } from "@react-three/drei";
 import * as THREE from "three";
 import PerfumeScene from "./PerfumeScene";
 import StoryOverlay, { type StoryOverlayHandle } from "@/components/ui/StoryOverlay";
@@ -22,6 +23,9 @@ export default function Experience() {
   const handleReady = useCallback(() => setReady(true), []);
 
   const mobile = typeof window !== "undefined" && window.innerWidth < 768;
+  // Resolution adapts to the device: starts sharp, steps down if frames drop.
+  const maxDpr = mobile ? 1.25 : 1.5;
+  const [dpr, setDpr] = useState(maxDpr);
 
   return (
     <section
@@ -41,19 +45,23 @@ export default function Experience() {
           }`}
         >
           <Canvas
-            camera={{ position: [0, 0.16, 0.8], fov: 36, near: 0.01, far: 30 }}
-            dpr={mobile ? [1, 1.5] : [1, 2]} // higher resolution keeps thin edges steady
+            camera={{ position: [0, 0.16, 0.8], fov: 36, near: 0.05, far: 30 }}
+            dpr={dpr}
+            frameloop="demand" // draw only when something moves: scrolling, the mouse
             gl={{
-              antialias: true, // keeps thin gold trims from shimmering on phones too
-              // Much finer depth precision, so surfaces that sit very close
-              // together in the models don't flicker against each other.
-              logarithmicDepthBuffer: true,
+              antialias: true, // keeps thin gold trims from shimmering
               alpha: true,
               powerPreference: "high-performance",
               toneMapping: THREE.ACESFilmicToneMapping,
               toneMappingExposure: 1.05,
             }}
           >
+            <PerformanceMonitor
+              onDecline={() => setDpr(1)}
+              onIncline={() => setDpr(maxDpr)}
+              flipflops={3}
+              onFallback={() => setDpr(1)}
+            />
             <Suspense fallback={null}>
               <PerfumeScene
                 sectionRef={sectionRef}

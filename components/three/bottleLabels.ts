@@ -178,7 +178,7 @@ function labelGeometry(radiusOffset: number) {
  * Adds a label to each bottle. Returns a cleanup that frees the textures.
  * Labels appear immediately and are redrawn once the web fonts have loaded.
  */
-export function addBottleLabels(bottles: BottleRig[], specs: LabelSpec[]) {
+export function addBottleLabels(bottles: BottleRig[], specs: LabelSpec[], onRedraw?: () => void) {
   const disposables: { dispose: () => void }[] = [];
   const layers: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture; layer: Layer; spec: LabelSpec }[] = [];
   const meshes: THREE.Mesh[] = [];
@@ -252,6 +252,7 @@ export function addBottleLabels(bottles: BottleRig[], specs: LabelSpec[]) {
       drawLayer(canvas, layer, spec, fonts);
       texture.needsUpdate = true;
     });
+    onRedraw?.();
   });
 
   return () => {

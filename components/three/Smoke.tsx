@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Motion } from "./ScrollController";
 
@@ -119,6 +119,8 @@ export function usePointer(enabled: boolean): PointerState {
     []
   );
 
+  const invalidate = useThree((s) => s.invalidate);
+
   useEffect(() => {
     if (!enabled) {
       state.on.value = 0;
@@ -126,18 +128,22 @@ export function usePointer(enabled: boolean): PointerState {
     }
     const move = (e: PointerEvent) => {
       state.target.set(e.clientX / window.innerWidth, 1 - e.clientY / window.innerHeight);
+      invalidate(); // the scene renders on demand: ask for a frame
     };
     window.addEventListener("pointermove", move, { passive: true });
     return () => window.removeEventListener("pointermove", move);
-  }, [enabled, state]);
+  }, [enabled, state, invalidate]);
 
   // Only eases after the pointer has moved; still when the pointer is still.
   useFrame((_, delta) => {
     if (!enabled) return;
     const u = state.uniform.value;
     const dist = u.distanceTo(state.target);
+    const easingOn = state.on.value < 0.999;
     state.on.value = THREE.MathUtils.lerp(state.on.value, 1, 1 - Math.exp(-delta * 2));
     if (dist > 0.0005) u.lerp(state.target, 1 - Math.exp(-delta * 4));
+    // keep frames coming only while still easing toward the pointer
+    if (dist > 0.0005 || easingOn) invalidate();
   });
 
   return state;

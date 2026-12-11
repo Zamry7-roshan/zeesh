@@ -21,7 +21,6 @@ export const TRUNK = {
   lidParts: [
     "group2", // lid shell
     "group11", // carry handle
-    "group7", // clasp
     "pCube37",
     "pCube38",
     "pCube40",
@@ -29,8 +28,6 @@ export const TRUNK = {
     "pCube49",
     "pSphere63",
     "pCube59",
-    "pCylinder7",
-    "pSphere35",
     "pCube24", // lid stays
     "pCube34",
     "pCube35",
@@ -53,14 +50,22 @@ export const TRUNK = {
   lidBallsAboveY: 6.9,
   // Hinges sit a hair (0.5–0.8 mm) off the body so closed surfaces never
   // share a plane with it; shared planes flicker (z-fighting) as things move.
-  // Lid sits a fraction into the panel/body top so no gap line shows under it.
-  lidHinge: new THREE.Vector3(0, 8.42, -1.52),
+  // Lid comes all the way down: its front edge overlaps the top of the front
+  // panel slightly, so no gap or line of light shows when closed.
+  lidHinge: new THREE.Vector3(0, 8.27, -1.52),
   lidClosed: 0.785, // radians from the modelled (open) pose
   frontHinge: new THREE.Vector3(0, 0.884, 4.611),
   frontClosed: -1.41,
   // The panel is 11.05 cm wide, the body 11.28 cm: widen the panel so no
   // sub-pixel sliver of body edge shows beside it (it crawls when moving).
   frontWiden: 1.021,
+  // Clasp on the lid: in the closed pose it sat 2.4 mm behind the lock plate and
+  // stopped short of it. This offset (cm, closed-pose space) brings it forward
+  // and down so it hooks over the top of the plate.
+  claspParts: ["group7", "pCylinder7", "pSphere35"],
+  claspOffset: new THREE.Vector3(0, -0.3, 0.3),
+  /** Set false to hide the clasp. */
+  showClasp: true,
 } as const;
 
 /**
@@ -145,6 +150,8 @@ export type BottleRig = {
 
 export type TrunkRig = {
   model: THREE.Object3D;
+  /** The model's RootNode: trunk centimetre space. */
+  root: THREE.Object3D;
   /** Materials of the thin line of light leaking from under the closed lid. */
   seam: THREE.MeshBasicMaterial[];
   lid: THREE.Object3D;
@@ -324,6 +331,12 @@ export function buildTrunk(source: THREE.Object3D): TrunkRig {
 
   const lid = makePivot("ZEESH_lid", TRUNK.lidHinge);
   gather(lid, TRUNK.lidParts);
+
+  const clasp = makePivot("ZEESH_clasp", new THREE.Vector3(), lid);
+  gather(clasp, TRUNK.claspParts);
+  // Express the closed-pose offset in the lid's own (rotating) frame.
+  clasp.position.copy(TRUNK.claspOffset).applyEuler(new THREE.Euler(-TRUNK.lidClosed, 0, 0));
+  clasp.visible = TRUNK.showClasp;
   splitCornerBalls(root, lid);
 
   const front = makePivot("ZEESH_front", TRUNK.frontHinge);
@@ -364,7 +377,7 @@ export function buildTrunk(source: THREE.Object3D): TrunkRig {
   wrapper.add(model);
   normalise(model, BOX_HEIGHT);
 
-  return { model: wrapper, seam, lid, front, bottles };
+  return { model: wrapper, root, seam, lid, front, bottles };
 }
 
 export function buildBag(source: THREE.Object3D): BagRig {

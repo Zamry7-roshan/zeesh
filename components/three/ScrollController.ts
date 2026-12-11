@@ -80,8 +80,8 @@ const rgb = (hex: string) => {
   return { r: c.r, g: c.g, b: c.b };
 };
 
-const TURN = Math.PI * 2;
 const LIFT = 1.6; // cm a bottle rises out of its slot for its portrait
+const SWAY = 0.32; // radians a bottle turns left and right: label always facing us
 
 type Shot = { tx: number; ty: number; tz: number; dist: number; yaw: number; pitch: number };
 
@@ -116,10 +116,12 @@ export function createScrollTimeline({
   };
   const B = bottles.map((b) => toStage(b.pivot));
   const row = B.reduce((acc, v) => acc.add(v), new THREE.Vector3()).divideScalar(B.length || 1);
-  const root = bottles[0]?.pivot.parent;
-  const seamPoint = root ? toStage(root, new THREE.Vector3(0, 9.93, 4.31)) : new THREE.Vector3(0, 0.16, 0.22);
+  const root = trunk.root;
+  // Opening shot: square on to the centre of the closed trunk, where the
+  // gold ZEESH emblem sits below the lock, with the seam of light above.
+  const frontCentre = toStage(root, new THREE.Vector3(0, 6.4, 4.3));
   // How far one trunk centimetre is in stage units (for the label close-up offset).
-  const cm = root ? toStage(root, new THREE.Vector3(0, 1, 0)).distanceTo(toStage(root, new THREE.Vector3())) : 0.065;
+  const cm = toStage(root, new THREE.Vector3(0, 1, 0)).distanceTo(toStage(root, new THREE.Vector3()));
 
   // Coloured light above each bottle, lit during its portrait.
   lights.tints.forEach((light, i) => {
@@ -131,7 +133,7 @@ export function createScrollTimeline({
 
   // ---------- starting pose ----------
   const start = initialMotion();
-  Object.assign(start, { tx: seamPoint.x, ty: seamPoint.y, tz: seamPoint.z });
+  Object.assign(start, { tx: frontCentre.x, ty: frontCentre.y, tz: frontCentre.z, dist: 1.0, pitch: 0.02 });
   gsap.set(motion, start);
   gsap.set(box.position, { x: 0, y: BOX_FLOOR, z: 0 });
   gsap.set(box.rotation, { x: 0, y: 0, z: 0 });
@@ -161,7 +163,7 @@ export function createScrollTimeline({
       trigger: section,
       start: "top top",
       end: "bottom bottom",
-      scrub: 1.2,
+      scrub: 1, // eases toward the scroll position: smooth without feeling late
     },
     onUpdate: () => {
       motion.scroll = tl.time();
@@ -204,15 +206,22 @@ export function createScrollTimeline({
     if (!p) return;
     const s = 5.2 + 2.8 * i;
     const home = b.home.position;
-    shot(s, 0.8, { tx: p.x, ty: p.y, tz: p.z, dist: 0.62, yaw: yaws[i], pitch: 0.05 });
+    // Framed so the whole bottle stays in view, raised, above the captions.
+    const raised = p.y + LIFT * cm;
+    shot(s, 0.8, { tx: p.x, ty: raised - 0.02, tz: p.z, dist: 0.95, yaw: yaws[i], pitch: 0.05 });
     tl.to(smoke.tint, { ...rgb(tints[i]), duration: 0.7 }, s)
-      .to(lights.tints[i] ?? {}, { intensity: 1.6, duration: 0.6 }, s + 0.5)
-      // rises out of its slot and turns once
+      .to(lights.tints[i] ?? {}, { intensity: 0.6, duration: 0.6 }, s + 0.5)
+      // floats up out of its slot, a little higher still while it turns
       .to(b.pivot.position, { y: home.y + LIFT, duration: 0.5, ease: "power2.out" }, s + 0.7)
-      .to(b.pivot.rotation, { y: b.home.rotation.y + TURN, duration: 1.6, ease: "sine.inOut" }, s + 0.7);
-    // close on the label, then back
-    shot(s + 1.1, 0.6, { ty: p.y + LIFT * cm - 0.9 * cm, dist: 0.4 });
-    shot(s + 1.9, 0.5, { ty: p.y, dist: 0.62 });
+      .to(b.pivot.position, { y: home.y + LIFT + 0.35, duration: 0.8, ease: "sine.inOut" }, s + 1.2)
+      .to(b.pivot.position, { y: home.y + LIFT, duration: 0.5, ease: "sine.inOut" }, s + 2.0)
+      // turns gently left, then right, then faces us again
+      .to(b.pivot.rotation, { y: b.home.rotation.y + SWAY, duration: 0.5, ease: "sine.inOut" }, s + 0.7)
+      .to(b.pivot.rotation, { y: b.home.rotation.y - SWAY, duration: 0.8, ease: "sine.inOut" }, s + 1.2)
+      .to(b.pivot.rotation, { y: b.home.rotation.y, duration: 0.5, ease: "sine.inOut" }, s + 2.0);
+    // a slow, gentle push in while it turns, never cropping the bottle
+    shot(s + 1.0, 1.0, { dist: 0.92 }, "sine.inOut");
+    shot(s + 2.0, 0.6, { ty: p.y - 0.03, dist: 0.95 });
     tl.to(b.pivot.position, { y: home.y, duration: 0.4, ease: "power1.inOut" }, s + 2.2)
       .to(lights.tints[i] ?? {}, { intensity: 0, duration: 0.5 }, s + 2.3);
   });

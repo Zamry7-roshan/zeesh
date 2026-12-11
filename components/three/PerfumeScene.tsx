@@ -9,6 +9,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { buildBag, buildTrunk } from "./trunkRig";
 import { addBottleLabels } from "./bottleLabels";
 import { applyBottleFinish } from "./bottleFinish";
+import { addTrunkEmblem } from "./trunkEmblem";
 import { PRODUCT } from "@/lib/product";
 import { createScrollTimeline, initialMotion, type Motion } from "./ScrollController";
 import { SmokeLayer, usePointer, useSmokeControls } from "./Smoke";
@@ -130,7 +131,9 @@ function GoldDust({ count, motion }: { count: number; motion: Motion }) {
 }
 
 /** The large engraved ZEESH, floating just in front of the glow. */
-function useWordmark() {
+function useWordmark(invalidate: () => void) {
+  const invalidateRef = useRef(invalidate);
+  invalidateRef.current = invalidate;
   const { canvas, texture, material } = useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 2048;
@@ -166,7 +169,10 @@ function useWordmark() {
       texture.needsUpdate = true;
     };
     draw();
-    document.fonts.ready.then(draw);
+    document.fonts.ready.then(() => {
+      draw();
+      invalidateRef.current?.();
+    });
     return () => {
       cancelled = true;
       texture.dispose();
@@ -207,7 +213,7 @@ export default function PerfumeScene({ sectionRef, onTime, onReady }: Props) {
   const trunk = useMemo(() => buildTrunk(boxAsset.scene), [boxAsset.scene]);
   const bag = useMemo(() => buildBag(bagAsset.scene), [bagAsset.scene]);
   const motion = useMemo(initialMotion, []);
-  const wordmark = useWordmark();
+  const wordmark = useWordmark(useThree((s) => s.invalidate));
   const smoke = useSmokeControls();
 
   const stageRef = useRef<THREE.Group>(null);
@@ -219,6 +225,15 @@ export default function PerfumeScene({ sectionRef, onTime, onReady }: Props) {
   const interiorRef = useRef<THREE.PointLight>(null);
   const tintRefs = useRef<(THREE.PointLight | null)[]>([]);
 
+  const invalidate = useThree((s) => s.invalidate);
+  // The scene renders on demand: every scroll update asks for a frame.
+  const onTimeAndDraw = useMemo(
+    () => (time: number, duration: number) => {
+      onTime(time, duration);
+      invalidate();
+    },
+    [onTime, invalidate]
+  );
   const width = useThree((s) => s.size.width);
   const height = useThree((s) => s.size.height);
   const fit = useMemo(() => frameFor(width, height), [width, height]);
@@ -271,7 +286,7 @@ export default function PerfumeScene({ sectionRef, onTime, onReady }: Props) {
     });
   });
 
-  // Real glass and ZEESH labels on the three bottles.
+  // Glass and labels on the three bottles, and the gold ZEESH emblem on the trunk.
   useLayoutEffect(() => {
     trunk.model.updateMatrixWorld(true);
     const removeFinish = applyBottleFinish(
@@ -280,13 +295,16 @@ export default function PerfumeScene({ sectionRef, onTime, onReady }: Props) {
     );
     const removeLabels = addBottleLabels(
       trunk.bottles,
-      PRODUCT.scents.map((s) => ({ script: s.label }))
+      PRODUCT.scents.map((s) => ({ script: s.label })),
+      invalidate
     );
+    const removeEmblem = addTrunkEmblem(trunk, invalidate);
     return () => {
+      removeEmblem();
       removeLabels();
       removeFinish();
     };
-  }, [trunk]);
+  }, [trunk, invalidate]);
 
   // One timeline, built once the models exist, removed on unmount.
   useLayoutEffect(() => {
@@ -308,7 +326,7 @@ export default function PerfumeScene({ sectionRef, onTime, onReady }: Props) {
         lights: { spot, interior, tints },
         mark: wordmark,
         smoke,
-        onTime,
+        onTime: onTimeAndDraw,
       });
     }, section);
 
@@ -316,9 +334,9 @@ export default function PerfumeScene({ sectionRef, onTime, onReady }: Props) {
     onReady();
 
     return () => ctx.revert();
-  }, [trunk, bag, motion, wordmark, smoke, sectionRef, onTime, onReady]);
+  }, [trunk, bag, motion, wordmark, smoke, sectionRef, onTimeAndDraw, onReady]);
 
-  const oct = mobile ? 3 : 4;
+  const oct = 3; // smoke detail: 3 layers of noise is plenty and keeps scrolling smooth
 
   return (
     <>
@@ -342,9 +360,9 @@ export default function PerfumeScene({ sectionRef, onTime, onReady }: Props) {
       <SmokeLayer motion={motion} controls={smoke} pointer={pointer} size={[12, 6]} position={[0, 0.25, -2.7]}
         opacity={0.6} scale={2.2} rise={0.1} seed={1.3} brightness={0.95} octaves={oct} renderOrder={1} />
       <SmokeLayer motion={motion} controls={smoke} pointer={pointer} size={[7, 2.4]} position={[0, -0.9, -0.7]}
-        opacity={0.5} scale={3} rise={0.05} speed={0.4} seed={7.1} brightness={0.8} octaves={mobile ? 3 : 4} renderOrder={3} />
+        opacity={0.5} scale={3} rise={0.05} speed={0.4} seed={7.1} brightness={0.8} octaves={3} renderOrder={3} />
       <SmokeLayer motion={motion} controls={smoke} pointer={pointer} size={[1, 1]} followCamera={1.2}
-        opacity={smoke.curtain} scale={3.2} rise={0.25} speed={0.9} seed={11} brightness={1.05} octaves={mobile ? 3 : 4} renderOrder={20} />
+        opacity={smoke.curtain} scale={3.2} rise={0.25} speed={0.9} seed={11} brightness={1.05} octaves={3} renderOrder={20} />
       <mesh position={[0, 0.3, -3.0]} scale={fit.mark} material={wordmark} renderOrder={0}>
         <planeGeometry args={[7.2, 1.8]} />
       </mesh>
@@ -356,7 +374,7 @@ export default function PerfumeScene({ sectionRef, onTime, onReady }: Props) {
             <primitive object={trunk.model} />
             {/* Smoke rising out of the open trunk, behind the bottles */}
             <SmokeLayer motion={motion} controls={smoke} pointer={pointer} size={[1.5, 1.7]} position={[0, 0.95, -0.05]}
-              opacity={smoke.burst} scale={2.6} rise={0.4} speed={0.7} seed={3.7} brightness={1.15} octaves={mobile ? 3 : 4} renderOrder={6} />
+              opacity={smoke.burst} scale={2.6} rise={0.4} speed={0.7} seed={3.7} brightness={1.15} octaves={3} renderOrder={6} />
             {/* Warm light inside the open trunk */}
             <pointLight ref={interiorRef} position={[0, 0.5, 0.3]} distance={1.4} decay={2} color="#ffcf8f" />
             {/* Coloured rims behind the three bottles in the showcase */}
