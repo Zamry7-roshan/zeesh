@@ -141,7 +141,10 @@ export function createScrollTimeline({
   gsap.set(bag, { visible: false });
   gsap.set(bag.position, { x: 3.6, y: FINAL_FLOOR - 2.2, z: -0.1 });
   gsap.set(bag.rotation, { x: 0, y: -2.3, z: 0.15 });
+  const lidOpenAt = TRUNK.lidHinge;
+  const lidShutAt = TRUNK.lidHinge.clone().add(TRUNK.lidClosedOffset);
   gsap.set(lid.rotation, { x: TRUNK.lidClosed });
+  gsap.set(lid.position, { x: lidShutAt.x, y: lidShutAt.y, z: lidShutAt.z });
   gsap.set(front.rotation, { x: TRUNK.frontClosed });
   bottles.forEach((b) => {
     gsap.set(b.pivot.position, { x: b.home.position.x, y: b.home.position.y, z: b.home.position.z });
@@ -185,8 +188,10 @@ export function createScrollTimeline({
   shot(1.0, 2.2, { tx: 0, ty: -0.05, tz: 0, dist: 3.3, yaw: -0.42, pitch: 0.14 });
   tl.to(lights.spot, { intensity: 38, duration: 1.2 }, 1.0)
     .to(seam, { opacity: 0, duration: 0.4 }, 1.75)
-    .to(front.rotation, { x: 0, duration: 1.1 }, 1.7)
-    .to(lid.rotation, { x: 0, duration: 1.1 }, 1.85)
+    // the lid lifts and opens first, then the front panel folds down
+    .to(lid.position, { x: lidOpenAt.x, y: lidOpenAt.y, z: lidOpenAt.z, duration: 0.35, ease: "power1.out" }, 1.7)
+    .to(lid.rotation, { x: 0, duration: 1.1 }, 1.7)
+    .to(front.rotation, { x: 0, duration: 1.0 }, 2.5)
     .to(lights.interior, { intensity: 4, duration: 1.0 }, 2.1)
     .to(smoke.burst, { value: 0.8, duration: 0.9, ease: "power2.out" }, 1.9)
     .to(smoke.burst, { value: 0.35, duration: 1.0 }, 3.0);
@@ -236,12 +241,14 @@ export function createScrollTimeline({
 
   // ============ 7 THE CLOSE: the lid comes down beneath us ============
   shot(16.0, 1.4, { dist: 1.9, pitch: 1.05 });
-  tl.to(lid.rotation, { x: TRUNK.lidClosed, duration: 1.0 }, 16.3)
-    .to(front.rotation, { x: TRUNK.frontClosed, duration: 1.0 }, 16.45)
+  // the reverse: front panel up first, then the lid comes down over it
+  tl.to(front.rotation, { x: TRUNK.frontClosed, duration: 0.9 }, 16.2)
+    .to(lid.rotation, { x: TRUNK.lidClosed, duration: 1.0 }, 16.9)
+    .to(lid.position, { x: lidShutAt.x, y: lidShutAt.y, z: lidShutAt.z, duration: 0.35, ease: "power1.in" }, 17.55)
     .to(lights.interior, { intensity: 0, duration: 0.8 }, 16.3)
     .to(smoke.burst, { value: 0, duration: 0.8 }, 16.2);
   // back down to eye level
-  shot(17.4, 1.0, { tx: 0, ty: -0.05, tz: 0, dist: 3.3, yaw: 0.32, pitch: 0.1 });
+  shot(17.7, 0.9, { tx: 0, ty: -0.05, tz: 0, dist: 3.3, yaw: 0.32, pitch: 0.1 });
 
   // ============ 8 THE BAG ============
   cut(18.6);

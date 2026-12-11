@@ -54,6 +54,10 @@ export const TRUNK = {
   // panel slightly, so no gap or line of light shows when closed.
   lidHinge: new THREE.Vector3(0, 8.27, -1.52),
   lidClosed: 0.785, // radians from the modelled (open) pose
+  // When closed, the lid also drops 7 mm and comes 1.2 mm forward, so its front
+  // edge covers the top strip of the front panel (down to the lock plate), as on
+  // a real trunk. Applied only in the closed pose; the open lid uses the hinge.
+  lidClosedOffset: new THREE.Vector3(0, -0.7, 0.12),
   frontHinge: new THREE.Vector3(0, 0.884, 4.611),
   frontClosed: -1.41,
   // The panel is 11.05 cm wide, the body 11.28 cm: widen the panel so no
@@ -63,7 +67,8 @@ export const TRUNK = {
   // stopped short of it. This offset (cm, closed-pose space) brings it forward
   // and down so it hooks over the top of the plate.
   claspParts: ["group7", "pCylinder7", "pSphere35"],
-  claspOffset: new THREE.Vector3(0, -0.3, 0.3),
+  // (relative to the lid; the lid's own closed offset already moves it 7 mm down)
+  claspOffset: new THREE.Vector3(0, 0.4, 0.18),
   /** Set false to hide the clasp. */
   showClasp: true,
 } as const;
@@ -266,7 +271,7 @@ function addSeamLight(root: THREE.Object3D) {
     toneMapped: false,
   });
   const lineMesh = new THREE.Mesh(new THREE.PlaneGeometry(11.0, 0.09), line);
-  lineMesh.position.set(0, 9.93, 4.31);
+  lineMesh.position.set(0, 9.25, 4.47);
   lineMesh.renderOrder = 8;
 
   // soft halo around the line
@@ -299,7 +304,7 @@ function addSeamLight(root: THREE.Object3D) {
     toneMapped: false,
   });
   const haloMesh = new THREE.Mesh(new THREE.PlaneGeometry(13.5, 2.4), halo);
-  haloMesh.position.set(0, 9.93, 4.33);
+  haloMesh.position.set(0, 9.25, 4.49);
   haloMesh.renderOrder = 8;
 
   root.add(lineMesh, haloMesh);
@@ -371,6 +376,7 @@ export function buildTrunk(source: THREE.Object3D): TrunkRig {
 
   // Start closed.
   lid.rotation.x = TRUNK.lidClosed;
+  lid.position.copy(TRUNK.lidHinge).add(TRUNK.lidClosedOffset);
   front.rotation.x = TRUNK.frontClosed;
 
   const wrapper = new THREE.Group();
