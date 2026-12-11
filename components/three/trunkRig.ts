@@ -145,6 +145,8 @@ export type BottleRig = {
 
 export type TrunkRig = {
   model: THREE.Object3D;
+  /** Materials of the thin line of light leaking from under the closed lid. */
+  seam: THREE.MeshBasicMaterial[];
   lid: THREE.Object3D;
   front: THREE.Object3D;
   bottles: BottleRig[];
@@ -243,6 +245,60 @@ function normalise(object: THREE.Object3D, height: number) {
   object.updateMatrixWorld(true);
 }
 
+/**
+ * A thin line of warm light where the lid meets the front panel, as if
+ * the trunk were lit from inside. It fades out once the lid opens.
+ * Placed in RootNode space (cm), just in front of the closed seam.
+ */
+function addSeamLight(root: THREE.Object3D) {
+  const line = new THREE.MeshBasicMaterial({
+    color: "#ffd9a0",
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  });
+  const lineMesh = new THREE.Mesh(new THREE.PlaneGeometry(11.0, 0.09), line);
+  lineMesh.position.set(0, 9.93, 4.31);
+  lineMesh.renderOrder = 8;
+
+  // soft halo around the line
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const g = ctx.createLinearGradient(0, 0, 0, 64);
+    g.addColorStop(0, "rgba(255,190,110,0)");
+    g.addColorStop(0.5, "rgba(255,190,110,0.85)");
+    g.addColorStop(1, "rgba(255,190,110,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 64);
+    const fade = ctx.createLinearGradient(0, 0, 256, 0);
+    fade.addColorStop(0, "rgba(0,0,0,1)");
+    fade.addColorStop(0.15, "rgba(0,0,0,0)");
+    fade.addColorStop(0.85, "rgba(0,0,0,0)");
+    fade.addColorStop(1, "rgba(0,0,0,1)");
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, 256, 64);
+  }
+  const haloTexture = new THREE.CanvasTexture(canvas);
+  const halo = new THREE.MeshBasicMaterial({
+    map: haloTexture,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  });
+  const haloMesh = new THREE.Mesh(new THREE.PlaneGeometry(13.5, 2.4), halo);
+  haloMesh.position.set(0, 9.93, 4.33);
+  haloMesh.renderOrder = 8;
+
+  root.add(lineMesh, haloMesh);
+  return [line, halo];
+}
+
 export function buildTrunk(source: THREE.Object3D): TrunkRig {
   const model = source.clone(true);
   model.updateMatrixWorld(true);
@@ -298,6 +354,7 @@ export function buildTrunk(source: THREE.Object3D): TrunkRig {
 
   darkenInterior(model);
   satinLeather(model);
+  const seam = addSeamLight(root);
 
   // Start closed.
   lid.rotation.x = TRUNK.lidClosed;
@@ -307,7 +364,7 @@ export function buildTrunk(source: THREE.Object3D): TrunkRig {
   wrapper.add(model);
   normalise(model, BOX_HEIGHT);
 
-  return { model: wrapper, lid, front, bottles };
+  return { model: wrapper, seam, lid, front, bottles };
 }
 
 export function buildBag(source: THREE.Object3D): BagRig {

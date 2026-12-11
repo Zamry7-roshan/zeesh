@@ -11,6 +11,7 @@ import { addBottleLabels } from "./bottleLabels";
 import { applyBottleFinish } from "./bottleFinish";
 import { PRODUCT } from "@/lib/product";
 import { createScrollTimeline, initialMotion, type Motion } from "./ScrollController";
+import { SmokeLayer, usePointer, useSmokeControls } from "./Smoke";
 
 export const BOX_URL = "/models/elegant_essence_trunk.glb";
 export const BAG_URL = "/models/paper-bag.glb";
@@ -72,7 +73,7 @@ function GoldDust({ count, motion }: { count: number; motion: Motion }) {
     for (let i = 0; i < count; i++) {
       base[i * 3] = (Math.random() - 0.5) * 6;
       base[i * 3 + 1] = Math.random() * 3.6; // height within a 3.6-unit band
-      base[i * 3 + 2] = -2.6 + Math.random() * 3.6;
+      base[i * 3 + 2] = -2.6 + Math.random() * 2.3; // stays behind the trunk, never in front of the lens
       speeds[i] = 0.05 + Math.random() * 0.12;
     }
     const geometry = new THREE.BufferGeometry();
@@ -177,25 +178,20 @@ function useWordmark() {
 }
 
 /**
- * Framing for the current screen. Narrow (portrait) screens need the camera
- * further back so the widest moments (three bottles, box beside bag) still fit,
- * and lower so the product sits above the captions.
+ * Fitting for the current screen. The story's camera distances are tuned for a
+ * wide screen; narrow (portrait) screens move the camera back so the subject
+ * still fits across, and every screen shifts the frame so the product sits
+ * above the captions (as a fraction of the camera distance, so it holds for
+ * wide shots and macro shots alike).
  */
 function frameFor(width: number, height: number) {
   const aspect = width / Math.max(height, 1);
   const phone = width < 768;
-  if (aspect >= 1.3) {
-    // desktop, laptop, landscape phone/tablet
-    const short = height < 520; // landscape phone: captions take more of the screen
-    return { zMul: short ? 1.1 : 1, yOff: short ? -0.24 : -0.16, stage: 1, mark: 1, phone };
-  }
-  if (aspect >= 0.75) {
-    // square-ish and portrait tablets
-    return { zMul: aspect >= 1 ? 1.08 : 1.2, yOff: -0.22, stage: 1, mark: 0.62, phone };
-  }
-  // portrait phones: smaller stage, camera further back and lower
-  const narrow = aspect < 0.5;
-  return { zMul: narrow ? 1.42 : 1.32, yOff: -0.32, stage: 0.72, mark: 0.4, phone: true };
+  const zMul = Math.pow(Math.max(1, 1.2 / aspect), 0.55);
+  const short = aspect >= 1.3 && height < 520; // landscape phone
+  const lift = aspect >= 1.3 ? (short ? -0.07 : -0.045) : -0.065;
+  const mark = aspect >= 1.3 ? 1 : aspect >= 0.75 ? 0.62 : 0.4;
+  return { zMul, lift, mark, phone };
 }
 
 type Props = {
@@ -212,6 +208,7 @@ export default function PerfumeScene({ sectionRef, onTime, onReady }: Props) {
   const bag = useMemo(() => buildBag(bagAsset.scene), [bagAsset.scene]);
   const motion = useMemo(initialMotion, []);
   const wordmark = useWordmark();
+  const smoke = useSmokeControls();
 
   const stageRef = useRef<THREE.Group>(null);
   const boxFloatRef = useRef<THREE.Group>(null);
@@ -228,16 +225,35 @@ export default function PerfumeScene({ sectionRef, onTime, onReady }: Props) {
   const fitRef = useRef(fit);
   fitRef.current = fit;
 
-  // Per frame: camera framing and the gentle floats. The floats follow the
+  const mobile = fit.phone;
+  // Smoke and camera respond to the mouse only on devices with a real pointer.
+  const finePointer = useMemo(
+    () => typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches,
+    []
+  );
+  const pointer = usePointer(finePointer && !mobile);
+
+  const target = useMemo(() => new THREE.Vector3(), []);
+  const offset = useMemo(() => new THREE.Vector3(), []);
+
+  // Per frame: the orbit camera and the gentle floats. Floats follow the
   // scroll position, not a clock, so everything is still when scrolling stops.
   useFrame(({ camera }) => {
     const t = motion.scroll * 1.6;
     const f = fitRef.current;
 
-    // Full-frame and centred. The camera sits a little low so the product
-    // fills the upper part of the screen and the story text has the bottom.
-    camera.position.set(motion.camX, motion.camY + f.yOff, motion.camZ * f.zMul);
-    camera.lookAt(motion.camX, motion.lookY + f.yOff, 0);
+    const d = motion.dist * f.zMul;
+    const cp = Math.cos(motion.pitch);
+    offset.set(Math.sin(motion.yaw) * cp, Math.sin(motion.pitch), Math.cos(motion.yaw) * cp).multiplyScalar(d);
+    target.set(motion.tx, motion.ty + f.lift * d, motion.tz);
+    camera.position.copy(target).add(offset);
+
+    // The camera leans a little toward the mouse (desktop only).
+    const px = (pointer.uniform.value.x - 0.5) * pointer.on.value;
+    const py = (pointer.uniform.value.y - 0.5) * pointer.on.value;
+    camera.position.x += px * 0.06 * d;
+    camera.position.y += py * 0.04 * d;
+    camera.lookAt(target);
 
     const box = boxFloatRef.current;
     if (box) {
@@ -291,6 +307,7 @@ export default function PerfumeScene({ sectionRef, onTime, onReady }: Props) {
         motion,
         lights: { spot, interior, tints },
         mark: wordmark,
+        smoke,
         onTime,
       });
     }, section);
@@ -299,9 +316,9 @@ export default function PerfumeScene({ sectionRef, onTime, onReady }: Props) {
     onReady();
 
     return () => ctx.revert();
-  }, [trunk, bag, motion, wordmark, sectionRef, onTime, onReady]);
+  }, [trunk, bag, motion, wordmark, smoke, sectionRef, onTime, onReady]);
 
-  const mobile = fit.phone;
+  const oct = mobile ? 3 : 4;
 
   return (
     <>
@@ -320,15 +337,26 @@ export default function PerfumeScene({ sectionRef, onTime, onReady }: Props) {
       <Environment preset="studio" />
       <Backdrop />
       <GoldDust count={mobile ? 90 : 260} motion={motion} />
+
+      {/* Smoke: a deep layer behind everything, a low mist, and the veil for chapter cuts */}
+      <SmokeLayer motion={motion} controls={smoke} pointer={pointer} size={[12, 6]} position={[0, 0.25, -2.7]}
+        opacity={0.6} scale={2.2} rise={0.1} seed={1.3} brightness={0.95} octaves={oct} renderOrder={1} />
+      <SmokeLayer motion={motion} controls={smoke} pointer={pointer} size={[7, 2.4]} position={[0, -0.9, -0.7]}
+        opacity={0.5} scale={3} rise={0.05} speed={0.4} seed={7.1} brightness={0.8} octaves={mobile ? 3 : 4} renderOrder={3} />
+      <SmokeLayer motion={motion} controls={smoke} pointer={pointer} size={[1, 1]} followCamera={1.2}
+        opacity={smoke.curtain} scale={3.2} rise={0.25} speed={0.9} seed={11} brightness={1.05} octaves={mobile ? 3 : 4} renderOrder={20} />
       <mesh position={[0, 0.3, -3.0]} scale={fit.mark} material={wordmark} renderOrder={0}>
         <planeGeometry args={[7.2, 1.8]} />
       </mesh>
 
-      <group ref={stageRef} scale={fit.stage}>
+      <group ref={stageRef}>
         {/* boxRef: scroll timeline. boxFloatRef: scroll-driven float on the box's own axis. */}
         <group ref={boxRef}>
           <group ref={boxFloatRef}>
             <primitive object={trunk.model} />
+            {/* Smoke rising out of the open trunk, behind the bottles */}
+            <SmokeLayer motion={motion} controls={smoke} pointer={pointer} size={[1.5, 1.7]} position={[0, 0.95, -0.05]}
+              opacity={smoke.burst} scale={2.6} rise={0.4} speed={0.7} seed={3.7} brightness={1.15} octaves={mobile ? 3 : 4} renderOrder={6} />
             {/* Warm light inside the open trunk */}
             <pointLight ref={interiorRef} position={[0, 0.5, 0.3]} distance={1.4} decay={2} color="#ffcf8f" />
             {/* Coloured rims behind the three bottles in the showcase */}

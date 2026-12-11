@@ -27,8 +27,8 @@ export default function Experience() {
     <section
       ref={sectionRef}
       id="experience"
-      aria-label="The ZEESH collection, revealed as you scroll"
-      className="relative h-[1000vh] bg-ink"
+      aria-label="The ZEESH collection: a descent into the trunk, as you scroll"
+      className="relative h-[1100vh] bg-ink"
     >
       <div className="sticky top-0 h-[100svh] overflow-hidden">
         {/* Shown while loading; the 3D backdrop takes over once the scene is ready */}
@@ -41,7 +41,7 @@ export default function Experience() {
           }`}
         >
           <Canvas
-            camera={{ position: [0, 0.12, 4.1], fov: 36, near: 0.3, far: 30 }}
+            camera={{ position: [0, 0.16, 0.8], fov: 36, near: 0.01, far: 30 }}
             dpr={mobile ? [1, 1.5] : [1, 2]} // higher resolution keeps thin edges steady
             gl={{
               antialias: true, // keeps thin gold trims from shimmering on phones too
@@ -64,8 +64,9 @@ export default function Experience() {
           </Canvas>
         </div>
 
-        {/* Cinematic edge darkening */}
+        {/* Cinematic edge darkening and film grain */}
         <div aria-hidden className="vignette pointer-events-none absolute inset-0" />
+        <div aria-hidden className="grain pointer-events-none absolute inset-0" />
 
         <StoryOverlay ref={overlayRef} />
 
