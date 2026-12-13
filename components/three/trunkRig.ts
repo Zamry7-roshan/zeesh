@@ -92,29 +92,147 @@ const INTERIOR_MATERIALS = new Set([
 ]);
 
 /**
- * Outer leather. The GLB makes it quite glossy, so under the studio lighting
- * it mirrored the light back and the trunk read as white. A satin finish keeps
- * it dark leather.
+ * Outer leather. The trunk's leather texture also carries its gold edge strips,
+ * so only the dark leather pixels are recoloured (to LEATHER_COLOR, keeping
+ * their natural variation); every gold part stays exactly as it was.
+ * A fine pebbled grain and a soft waxy sheen make it read as real leather.
  */
-const LEATHER_MATERIALS = new Set(["BODY_2", "BODY_3", "BODY_4", "SIDE_COVER"]);
+export const LEATHER_COLOR = "#490103"; // deep red. Brighter red: "#a3261f". Oxblood: "#5a1416". Cognac: "#8f4d2a".
+const LEATHER_MATERIALS = new Set(["BODY_2", "BODY_3", "BODY_4"]);
+/** Trim material: keeps its own colour, only made less shiny. */
+const SATIN_ONLY = new Set(["SIDE_COVER"]);
 
-function satinLeather(root: THREE.Object3D) {
+/** Recolours the dark leather areas of a texture; gold and light areas are left alone. */
+function recolourLeather(source: THREE.Texture): THREE.Texture {
+  const image = source.image as CanvasImageSource & { width: number; height: number };
+  if (!image?.width) return source;
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return source;
+  ctx.drawImage(image, 0, 0);
+  const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const d = img.data;
+  const target = new THREE.Color(LEATHER_COLOR); // linear
+  const tr = Math.round(Math.pow(target.r, 1 / 2.2) * 255);
+  const tg = Math.round(Math.pow(target.g, 1 / 2.2) * 255);
+  const tb = Math.round(Math.pow(target.b, 1 / 2.2) * 255);
+  const LEATHER_LUM = 41; // average brightness of the leather in the texture
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i];
+    const g = d[i + 1];
+    const b = d[i + 2];
+    const lum = 0.3 * r + 0.59 * g + 0.11 * b;
+    const goldish = r > 120 && r - b > 50; // gold strips and brass print
+    if (lum < 95 && !goldish) {
+      const k = Math.min(1.6, lum / LEATHER_LUM);
+      // blend softly near the threshold so edges of the gold strips stay clean
+      const w = lum < 80 ? 1 : (95 - lum) / 15;
+      d[i] = r + (Math.min(255, tr * k) - r) * w;
+      d[i + 1] = g + (Math.min(255, tg * k) - g) * w;
+      d[i + 2] = b + (Math.min(255, tb * k) - b) * w;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.flipY = source.flipY;
+  texture.colorSpace = source.colorSpace;
+  texture.wrapS = source.wrapS;
+  texture.wrapT = source.wrapT;
+  texture.channel = source.channel;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+/** A tileable pebbled-leather normal map, generated once. */
+let grainTexture: THREE.CanvasTexture | null = null;
+function leatherGrain() {
+  if (grainTexture) return grainTexture;
+  const size = 256;
+  // height field: soft random pebbles
+  const height = new Float32Array(size * size);
+  for (let k = 0; k < 900; k++) {
+    const cx = Math.random() * size;
+    const cy = Math.random() * size;
+    const r = 3 + Math.random() * 6;
+    for (let dy = -r - 1; dy <= r + 1; dy++) {
+      for (let dx = -r - 1; dx <= r + 1; dx++) {
+        const d = Math.sqrt(dx * dx + dy * dy) / r;
+        if (d >= 1) continue;
+        const x = (Math.floor(cx + dx) + size) % size;
+        const y = (Math.floor(cy + dy) + size) % size;
+        height[y * size + x] = Math.max(height[y * size + x], Math.cos((d * Math.PI) / 2));
+      }
+    }
+  }
+  // height → normal (tileable)
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const img = ctx.createImageData(size, size);
+    const h = (x: number, y: number) => height[((y + size) % size) * size + ((x + size) % size)];
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const nx = (h(x - 1, y) - h(x + 1, y)) * 1.5;
+        const ny = (h(x, y - 1) - h(x, y + 1)) * 1.5;
+        const len = Math.hypot(nx, ny, 1);
+        const i = (y * size + x) * 4;
+        img.data[i] = ((nx / len) * 0.5 + 0.5) * 255;
+        img.data[i + 1] = ((ny / len) * 0.5 + 0.5) * 255;
+        img.data[i + 2] = ((1 / len) * 0.5 + 0.5) * 255;
+        img.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  grainTexture = new THREE.CanvasTexture(canvas);
+  grainTexture.wrapS = grainTexture.wrapT = THREE.RepeatWrapping;
+  grainTexture.repeat.set(10, 10);
+  grainTexture.anisotropy = 8;
+  return grainTexture;
+}
+
+function leatherFinish(root: THREE.Object3D) {
   const done = new Map<THREE.Material, THREE.Material>();
   root.traverse((o: THREE.Object3D) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh || Array.isArray(mesh.material)) return;
     const original = mesh.material as THREE.MeshStandardMaterial;
-    if (!LEATHER_MATERIALS.has(original.name)) return;
-    let satin = done.get(original);
-    if (!satin) {
-      const m = original.clone();
-      m.roughness = 2.2; // multiplies the texture's roughness: glossy 0.3 → satin ~0.65
-      m.metalness = 0;
-      m.envMapIntensity = 0.35;
-      satin = m;
-      done.set(original, m);
+    const isLeather = LEATHER_MATERIALS.has(original.name);
+    const isSatin = SATIN_ONLY.has(original.name);
+    if (!isLeather && !isSatin) return;
+
+    let next = done.get(original);
+    if (!next) {
+      if (isLeather) {
+        next = new THREE.MeshPhysicalMaterial({
+          name: original.name,
+          map: original.map ? recolourLeather(original.map) : null,
+          aoMap: original.aoMap,
+          metalness: 0,
+          roughness: 0.58,
+          normalMap: leatherGrain(),
+          normalScale: new THREE.Vector2(0.35, 0.35),
+          // waxed leather: a soft, wide sheen on top
+          clearcoat: 0.18,
+          clearcoatRoughness: 0.45,
+          sheen: 0.2,
+          sheenRoughness: 0.6,
+          sheenColor: new THREE.Color("#e0928a"), // warm red, so the sheen stays leather-coloured
+          envMapIntensity: 0.45,
+        });
+      } else {
+        const m = original.clone();
+        m.roughness = 2.2; // multiplies the texture's roughness: glossy → satin
+        m.metalness = 0;
+        m.envMapIntensity = 0.35;
+        next = m;
+      }
+      done.set(original, next);
     }
-    mesh.material = satin;
+    mesh.material = next;
   });
 }
 
@@ -371,7 +489,7 @@ export function buildTrunk(source: THREE.Object3D): TrunkRig {
   });
 
   darkenInterior(model);
-  satinLeather(model);
+  leatherFinish(model);
   const seam = addSeamLight(root);
 
   // Start closed.
