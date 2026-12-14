@@ -1,9 +1,13 @@
 "use client";
+// three.js objects are mutable by design (textures redrawn, uniforms and
+// positions updated per frame), so this file opts out of the React Compiler.
+"use no memo";
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Motion } from "./ScrollController";
+import { THEME } from "@/lib/theme";
 
 /*
  * Procedural smoke: layered fbm noise with domain warping, on soft-edged planes.
@@ -24,7 +28,7 @@ export type SmokeControls = {
 
 export function useSmokeControls(): SmokeControls {
   return useMemo(
-    () => ({ tint: new THREE.Color("#d8a25c"), curtain: { value: 0 }, burst: { value: 0 } }),
+    () => ({ tint: new THREE.Color(THEME.smoke), curtain: { value: 0 }, burst: { value: 0 } }),
     []
   );
 }
@@ -107,27 +111,40 @@ const fragment = /* glsl */ `
 `;
 
 /** Pointer position in 0–1 screen space, eased; shared by every layer. */
-type PointerState = { uniform: { value: THREE.Vector2 }; target: THREE.Vector2; on: { value: number } };
+class PointerTracker {
+  uniform = { value: new THREE.Vector2(0.5, 0.5) };
+  on = { value: 0 };
+  target = new THREE.Vector2(0.5, 0.5);
+
+  aim(clientX: number, clientY: number) {
+    this.target.set(clientX / window.innerWidth, 1 - clientY / window.innerHeight);
+  }
+  disable() {
+    this.on.value = 0;
+  }
+  /** Eases toward the pointer; returns true while still moving. */
+  step(delta: number) {
+    const u = this.uniform.value;
+    const dist = u.distanceTo(this.target);
+    const easingOn = this.on.value < 0.999;
+    this.on.value = THREE.MathUtils.lerp(this.on.value, 1, 1 - Math.exp(-delta * 2));
+    if (dist > 0.0005) u.lerp(this.target, 1 - Math.exp(-delta * 4));
+    return dist > 0.0005 || easingOn;
+  }
+}
+type PointerState = PointerTracker;
 
 export function usePointer(enabled: boolean): PointerState {
-  const state = useMemo<PointerState>(
-    () => ({
-      uniform: { value: new THREE.Vector2(0.5, 0.5) },
-      target: new THREE.Vector2(0.5, 0.5),
-      on: { value: 0 },
-    }),
-    []
-  );
-
+  const state = useMemo(() => new PointerTracker(), []);
   const invalidate = useThree((s) => s.invalidate);
 
   useEffect(() => {
     if (!enabled) {
-      state.on.value = 0;
+      state.disable();
       return;
     }
     const move = (e: PointerEvent) => {
-      state.target.set(e.clientX / window.innerWidth, 1 - e.clientY / window.innerHeight);
+      state.aim(e.clientX, e.clientY);
       invalidate(); // the scene renders on demand: ask for a frame
     };
     window.addEventListener("pointermove", move, { passive: true });
@@ -137,13 +154,7 @@ export function usePointer(enabled: boolean): PointerState {
   // Only eases after the pointer has moved; still when the pointer is still.
   useFrame((_, delta) => {
     if (!enabled) return;
-    const u = state.uniform.value;
-    const dist = u.distanceTo(state.target);
-    const easingOn = state.on.value < 0.999;
-    state.on.value = THREE.MathUtils.lerp(state.on.value, 1, 1 - Math.exp(-delta * 2));
-    if (dist > 0.0005) u.lerp(state.target, 1 - Math.exp(-delta * 4));
-    // keep frames coming only while still easing toward the pointer
-    if (dist > 0.0005 || easingOn) invalidate();
+    if (state.step(delta)) invalidate();
   });
 
   return state;
@@ -167,6 +178,35 @@ type LayerProps = {
   followCamera?: number;
   renderOrder?: number;
 };
+
+/** Per-frame update of one smoke layer (outside React: it changes 3D objects). */
+function updateLayer(o: {
+  material: THREE.ShaderMaterial;
+  mesh: THREE.Mesh | null;
+  camera: THREE.PerspectiveCamera;
+  gl: THREE.WebGLRenderer;
+  time: number;
+  followCamera?: number;
+  followDist: number;
+  size: [number, number];
+  forward: THREE.Vector3;
+}) {
+  const { material, mesh: m, camera, followCamera, size, forward } = o;
+  material.uniforms.uTime.value = o.time;
+  o.gl.getDrawingBufferSize(material.uniforms.uRes.value);
+  if (!m) return;
+  // Skip drawing entirely while a layer is faded out (veil, trunk smoke).
+  m.visible = material.uniforms.uOpacity.value > 0.002;
+  if (!m.visible || !followCamera) return;
+  // A veil just in front of the lens, sized to fill the frame. In close-ups
+  // it moves nearer, so it always passes between the camera and the subject.
+  const fd = Math.min(followCamera, Math.max(0.05, o.followDist * 0.55));
+  camera.getWorldDirection(forward);
+  m.position.copy(camera.position).addScaledVector(forward, fd);
+  m.quaternion.copy(camera.quaternion);
+  const h = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * fd * 1.35;
+  m.scale.set((h * camera.aspect) / size[0], h / size[1], 1);
+}
 
 export function SmokeLayer({
   motion,
@@ -214,23 +254,17 @@ export function SmokeLayer({
 
   const forward = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera, gl }) => {
-    material.uniforms.uTime.value = motion.scroll * speed;
-    gl.getDrawingBufferSize(material.uniforms.uRes.value);
-
-    const m = mesh.current;
-    // Skip drawing entirely while a layer is faded out (veil, trunk smoke).
-    if (m) m.visible = material.uniforms.uOpacity.value > 0.002;
-    if (m && m.visible && followCamera) {
-      // A veil just in front of the lens, sized to fill the frame. In close-ups
-      // it moves nearer, so it always passes between the camera and the subject.
-      const cam = camera as THREE.PerspectiveCamera;
-      const fd = Math.min(followCamera, Math.max(0.05, motion.dist * 0.55));
-      camera.getWorldDirection(forward);
-      m.position.copy(camera.position).addScaledVector(forward, fd);
-      m.quaternion.copy(camera.quaternion);
-      const h = 2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * fd * 1.35;
-      m.scale.set((h * cam.aspect) / size[0], h / size[1], 1);
-    }
+    updateLayer({
+      material,
+      mesh: mesh.current,
+      camera: camera as THREE.PerspectiveCamera,
+      gl,
+      time: motion.scroll * speed,
+      followCamera,
+      followDist: motion.dist,
+      size,
+      forward,
+    });
   });
 
   return (

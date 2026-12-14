@@ -1,4 +1,7 @@
 "use client";
+// three.js objects are mutable by design (textures redrawn, uniforms and
+// positions updated per frame), so this file opts out of the React Compiler.
+"use no memo";
 
 import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -6,11 +9,12 @@ import { Environment, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { buildBag, buildTrunk } from "./trunkRig";
+import { buildBag, buildTrunk, type BottleRig } from "./trunkRig";
 import { addBottleLabels } from "./bottleLabels";
 import { applyBottleFinish } from "./bottleFinish";
 import { addTrunkEmblem } from "./trunkEmblem";
 import { PRODUCT } from "@/lib/product";
+import { THEME } from "@/lib/theme";
 import { createScrollTimeline, initialMotion, type Motion } from "./ScrollController";
 import { SmokeLayer, usePointer, useSmokeControls } from "./Smoke";
 
@@ -24,40 +28,31 @@ const TINTS = [
   { color: "#b46cff", x: 0.45 }, // purple
 ];
 
-/** A warm glow behind the product, like a studio backdrop. */
+/** The backdrop texture: a soft radial light in the theme colours. */
+function createBackdropTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 512;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const g = ctx.createRadialGradient(256, 226, 0, 256, 250, 270);
+    const [c0, c1, c2, c3, c4] = THEME.backdrop;
+    g.addColorStop(0, c0);
+    g.addColorStop(0.22, c1);
+    g.addColorStop(0.5, c2);
+    g.addColorStop(0.78, c3);
+    g.addColorStop(1, c4);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 512);
+  }
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** A soft studio backdrop behind the product, in the theme colours. */
 function Backdrop() {
-  const texture = useMemo(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 512;
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      const g = ctx.createRadialGradient(256, 226, 0, 256, 250, 270);
-      g.addColorStop(0, "#a8783a");
-      g.addColorStop(0.22, "#6b4820");
-      g.addColorStop(0.5, "#2a1b0e");
-      g.addColorStop(0.78, "#0d0907");
-      g.addColorStop(1, "#050403");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 512, 512);
-      // soft smoke: a few faint warm clouds drifting across the glow
-      for (let i = 0; i < 14; i++) {
-        const x = 90 + Math.random() * 330;
-        const y = 120 + Math.random() * 260;
-        const r = 40 + Math.random() * 90;
-        const c = ctx.createRadialGradient(x, y, 0, x, y, r);
-        c.addColorStop(0, "rgba(214,160,90,0.10)");
-        c.addColorStop(1, "rgba(214,160,90,0)");
-        ctx.fillStyle = c;
-        ctx.fillRect(x - r, y - r, r * 2, r * 2);
-      }
-    }
-    const t = new THREE.CanvasTexture(canvas);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }, []);
-
+  const texture = useMemo(() => createBackdropTexture(), []);
   useLayoutEffect(() => () => texture.dispose(), [texture]);
-
   return (
     <mesh position={[0, 0.15, -3.2]} renderOrder={-1}>
       <planeGeometry args={[14, 9]} />
@@ -66,121 +61,130 @@ function Backdrop() {
   );
 }
 
-/** Fine gold dust that rises through the light as you scroll (still when you stop). */
-function GoldDust({ count, motion }: { count: number; motion: Motion }) {
-  const { geometry, material, base, speeds } = useMemo(() => {
-    const base = new Float32Array(count * 3);
-    const speeds = new Float32Array(count);
-    for (let i = 0; i < count; i++) {
-      base[i * 3] = (Math.random() - 0.5) * 6;
-      base[i * 3 + 1] = Math.random() * 3.6; // height within a 3.6-unit band
-      base[i * 3 + 2] = -2.6 + Math.random() * 2.3; // stays behind the trunk, never in front of the lens
-      speeds[i] = 0.05 + Math.random() * 0.12;
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(base.slice(), 3));
+/** Builds the particle cloud. Outside React: it uses random numbers and canvas drawing. */
+function createDust(count: number) {
+  const base = new Float32Array(count * 3);
+  const speeds = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    base[i * 3] = (Math.random() - 0.5) * 6;
+    base[i * 3 + 1] = Math.random() * 3.6; // height within a 3.6-unit band
+    base[i * 3 + 2] = -2.6 + Math.random() * 2.3; // stays behind the trunk, never in front of the lens
+    speeds[i] = 0.05 + Math.random() * 0.12;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(base.slice(), 3));
 
-    // round, soft sprite
-    const c = document.createElement("canvas");
-    c.width = c.height = 64;
-    const ctx = c.getContext("2d");
-    if (ctx) {
-      const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-      g.addColorStop(0, "rgba(255,236,190,1)");
-      g.addColorStop(0.35, "rgba(240,196,120,0.55)");
-      g.addColorStop(1, "rgba(240,196,120,0)");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 64, 64);
-    }
-    const sprite = new THREE.CanvasTexture(c);
-    const material = new THREE.PointsMaterial({
-      map: sprite,
-      size: 0.028,
-      sizeAttenuation: true,
-      transparent: true,
-      opacity: 0.75,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      toneMapped: false,
-    });
-    return { geometry, material, base, speeds };
-  }, [count]);
-
-  useLayoutEffect(
-    () => () => {
+  // round, soft sprite
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(0.35, "rgba(255,255,255,0.5)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+  }
+  const material = new THREE.PointsMaterial({
+    map: new THREE.CanvasTexture(c),
+    color: THEME.dust,
+    size: 0.02,
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0.45,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  });
+  let last = -1;
+  return {
+    geometry,
+    material,
+    /** Moves the particles for a scroll position (no-op if it hasn't changed). */
+    update(scroll: number) {
+      if (scroll === last) return;
+      last = scroll;
+      const pos = geometry.getAttribute("position") as THREE.BufferAttribute;
+      for (let i = 0; i < count; i++) {
+        pos.setY(i, -1.6 + ((base[i * 3 + 1] + scroll * speeds[i]) % 3.6));
+      }
+      pos.needsUpdate = true;
+    },
+    dispose() {
       geometry.dispose();
       material.map?.dispose();
       material.dispose();
     },
-    [geometry, material]
-  );
-
-  const last = useRef(-1);
-  useFrame(() => {
-    if (motion.scroll === last.current) return; // not scrolling: nothing moves
-    last.current = motion.scroll;
-    const pos = geometry.getAttribute("position") as THREE.BufferAttribute;
-    for (let i = 0; i < count; i++) {
-      const rise = (base[i * 3 + 1] + motion.scroll * speeds[i]) % 3.6;
-      pos.setY(i, -1.6 + rise);
-    }
-    pos.needsUpdate = true;
-  });
-
-  return <points geometry={geometry} material={material} renderOrder={5} />;
+  };
 }
 
-/** The large engraved ZEESH, floating just in front of the glow. */
-function useWordmark(invalidate: () => void) {
-  const invalidateRef = useRef(invalidate);
-  invalidateRef.current = invalidate;
-  const { canvas, texture, material } = useMemo(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 2048;
-    canvas.height = 512;
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    const material = new THREE.MeshBasicMaterial({
-      map: texture,
-      transparent: true,
-      depthWrite: false,
-      toneMapped: false,
-    });
-    return { canvas, texture, material };
-  }, []);
+/** Fine particles that rise through the light as you scroll (still when you stop). */
+function GoldDust({ count, motion }: { count: number; motion: Motion }) {
+  const dust = useMemo(() => createDust(count), [count]);
+  useLayoutEffect(() => () => dust.dispose(), [dust]);
+  useFrame(() => dust.update(motion.scroll));
+  return <points geometry={dust.geometry} material={dust.material} renderOrder={5} />;
+}
 
+/** The large engraved ZEESH: material plus a redraw (after the web fonts load). */
+function createWordmark() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 2048;
+  canvas.height = 512;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false });
+  const draw = () => {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const family = getComputedStyle(document.documentElement).getPropertyValue("--font-bodoni").trim() || "Didot, serif";
+    ctx.clearRect(0, 0, 2048, 512);
+    const g = ctx.createLinearGradient(0, 40, 0, 470);
+    g.addColorStop(0, THEME.wordmarkTop);
+    g.addColorStop(1, THEME.wordmarkBottom);
+    ctx.fillStyle = g;
+    ctx.font = `400 400px ${family}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.letterSpacing = "40px";
+    ctx.fillText("ZEESH", 1024, 270);
+    texture.needsUpdate = true;
+  };
+  return {
+    material,
+    draw,
+    dispose() {
+      texture.dispose();
+      material.dispose();
+    },
+  };
+}
+
+function useWordmark(invalidate: () => void) {
+  const wordmark = useMemo(() => createWordmark(), []);
   useLayoutEffect(() => {
     let cancelled = false;
-    const draw = () => {
-      const ctx = canvas.getContext("2d");
-      if (!ctx || cancelled) return;
-      const family =
-        getComputedStyle(document.documentElement).getPropertyValue("--font-bodoni").trim() || "Didot, serif";
-      ctx.clearRect(0, 0, 2048, 512);
-      const g = ctx.createLinearGradient(0, 40, 0, 470);
-      g.addColorStop(0, "rgba(243,240,234,0.16)");
-      g.addColorStop(1, "rgba(184,146,90,0.03)");
-      ctx.fillStyle = g;
-      ctx.font = `400 400px ${family}`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.letterSpacing = "40px";
-      ctx.fillText("ZEESH", 1024, 270);
-      texture.needsUpdate = true;
-    };
-    draw();
+    wordmark.draw();
     document.fonts.ready.then(() => {
-      draw();
-      invalidateRef.current?.();
+      if (cancelled) return;
+      wordmark.draw();
+      invalidate();
     });
     return () => {
       cancelled = true;
-      texture.dispose();
-      material.dispose();
+      wordmark.dispose();
     };
-  }, [canvas, texture, material]);
+  }, [wordmark, invalidate]);
+  return wordmark.material;
+}
 
-  return material;
+/** Gentle scroll-driven float on the bottles (amount 0 = still). */
+function floatBottles(bottles: BottleRig[], t: number, amount: number) {
+  bottles.forEach((b, i) => {
+    b.bob.position.y = Math.sin(t * 1.1 + i * 1.7) * 0.5 * amount; // cm
+    b.bob.rotation.y = Math.sin(t * 0.6 + i) * 0.35 * amount;
+  });
 }
 
 /**
@@ -212,7 +216,7 @@ export default function PerfumeScene({ sectionRef, onTime, onReady }: Props) {
 
   const trunk = useMemo(() => buildTrunk(boxAsset.scene), [boxAsset.scene]);
   const bag = useMemo(() => buildBag(bagAsset.scene), [bagAsset.scene]);
-  const motion = useMemo(initialMotion, []);
+  const motion = useMemo(() => initialMotion(), []);
   const wordmark = useWordmark(useThree((s) => s.invalidate));
   const smoke = useSmokeControls();
 
@@ -237,8 +241,12 @@ export default function PerfumeScene({ sectionRef, onTime, onReady }: Props) {
   const width = useThree((s) => s.size.width);
   const height = useThree((s) => s.size.height);
   const fit = useMemo(() => frameFor(width, height), [width, height]);
+  // The per-frame camera reads the latest fitting through this ref,
+  // updated after render (never during it).
   const fitRef = useRef(fit);
-  fitRef.current = fit;
+  useLayoutEffect(() => {
+    fitRef.current = fit;
+  }, [fit]);
 
   const mobile = fit.phone;
   // Smoke and camera respond to the mouse only on devices with a real pointer.
@@ -280,10 +288,7 @@ export default function PerfumeScene({ sectionRef, onTime, onReady }: Props) {
       bagG.position.y = Math.sin(t * 0.9 + 1.3) * 0.025 * motion.bagFloat;
       bagG.rotation.y = Math.sin(t * 0.45 + 0.8) * 0.06 * motion.bagFloat;
     }
-    trunk.bottles.forEach((b, i) => {
-      b.bob.position.y = Math.sin(t * 1.1 + i * 1.7) * 0.5 * motion.bottleFloat; // cm
-      b.bob.rotation.y = Math.sin(t * 0.6 + i) * 0.35 * motion.bottleFloat;
-    });
+    floatBottles(trunk.bottles, t, motion.bottleFloat);
   });
 
   // Glass and labels on the three bottles, and the gold ZEESH emblem on the trunk.
@@ -354,13 +359,13 @@ export default function PerfumeScene({ sectionRef, onTime, onReady }: Props) {
       {!mobile && <directionalLight position={[3, 2, 2]} intensity={0.8} color="#ffe9c9" />}
       <Environment preset="studio" />
       <Backdrop />
-      <GoldDust count={mobile ? 90 : 260} motion={motion} />
+      <GoldDust count={mobile ? 60 : 140} motion={motion} />
 
       {/* Smoke: a deep layer behind everything, a low mist, and the veil for chapter cuts */}
       <SmokeLayer motion={motion} controls={smoke} pointer={pointer} size={[12, 6]} position={[0, 0.25, -2.7]}
-        opacity={0.6} scale={2.2} rise={0.1} seed={1.3} brightness={0.95} octaves={oct} renderOrder={1} />
+        opacity={0.32} scale={2.2} rise={0.1} seed={1.3} brightness={0.9} octaves={oct} renderOrder={1} />
       <SmokeLayer motion={motion} controls={smoke} pointer={pointer} size={[7, 2.4]} position={[0, -0.9, -0.7]}
-        opacity={0.5} scale={3} rise={0.05} speed={0.4} seed={7.1} brightness={0.8} octaves={3} renderOrder={3} />
+        opacity={0.28} scale={3} rise={0.05} speed={0.4} seed={7.1} brightness={0.8} octaves={3} renderOrder={3} />
       <SmokeLayer motion={motion} controls={smoke} pointer={pointer} size={[1, 1]} followCamera={1.2}
         opacity={smoke.curtain} scale={3.2} rise={0.25} speed={0.9} seed={11} brightness={1.05} octaves={3} renderOrder={20} />
       <mesh position={[0, 0.3, -3.0]} scale={fit.mark} material={wordmark} renderOrder={0}>

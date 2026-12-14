@@ -1,29 +1,99 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { PRODUCT } from "@/lib/product";
-import Monogram from "./Monogram";
+import { cart, useCart } from "@/lib/cart";
+import CartDrawer from "./CartDrawer";
 
-export default function Navigation() {
+type Props = {
+  /**
+   * "dark" over the 3D film, "light" on porcelain pages. Left out, it switches
+   * by itself: light while a section marked data-nav-tone="light" is under it.
+   */
+  tone?: "dark" | "light";
+};
+
+const links = [
+  { href: "/#collection", label: "Collection" },
+  { href: "/#the-set", label: "The set" },
+  { href: "/shop", label: "Shop" },
+];
+
+export default function Navigation({ tone }: Props) {
+  const [auto, setAuto] = useState<"dark" | "light">("dark");
+
+  useEffect(() => {
+    if (tone) return;
+    const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-nav-tone="light"]'));
+    if (!sections.length) return;
+    const under = new Set<Element>();
+    // watch a thin band at the top of the screen, where the bar sits
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => (e.isIntersecting ? under.add(e.target) : under.delete(e.target)));
+        setAuto(under.size ? "light" : "dark");
+      },
+      { rootMargin: "0px 0px -92% 0px" }
+    );
+    sections.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [tone]);
+
+  const dark = (tone ?? auto) === "dark";
+  const { count } = useCart();
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-50 bg-gradient-to-b from-ink/80 via-ink/30 to-transparent pt-[env(safe-area-inset-top)]">
-      <nav className="grid grid-cols-[1fr_auto_1fr] items-center px-4 py-3.5 sm:px-6 md:px-[4.5vw] md:py-6">
-        <Link href="/" aria-label="ZEESH home" className="pointer-events-auto justify-self-start p-1 text-brass">
-          <Monogram className="h-7 w-7 md:h-9 md:w-9" />
-        </Link>
+    <>
+    <header
+      className={`fixed inset-x-0 top-0 z-50 pt-[env(safe-area-inset-top)] transition-colors duration-300 ${
+        dark ? "bg-gradient-to-b from-ink/85 to-transparent text-vellum" : "border-b border-rule bg-paper text-navy"
+      }`}
+    >
+      <nav className="mx-auto grid h-16 max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center px-5 md:h-20 md:px-10">
+        <div className="hidden items-center gap-8 md:flex">
+          {links.map((l) => (
+            <Link key={l.href} href={l.href} className={`link meta ${dark ? "text-vellum/75 hover:text-vellum" : "text-slate hover:text-navy"}`}>
+              {l.label}
+            </Link>
+          ))}
+        </div>
+        <span className="md:hidden" />
 
-        <Link
-          href="/"
-          className="gold-text pointer-events-auto font-display text-[1.2rem] leading-none tracking-[0.26em] sm:text-[1.4rem] md:text-[1.75rem] md:tracking-[0.34em]"
-        >
+        <Link href="/" className="font-display text-[1.35rem] leading-none tracking-[0.28em] md:text-[1.6rem]">
           ZEESH
         </Link>
 
-        <Link
-          href={PRODUCT.buyUrl}
-          className="btn-line pointer-events-auto justify-self-end whitespace-nowrap rounded-full px-3.5 py-2 text-[0.8125rem] sm:px-5 md:px-6 md:py-2.5 md:text-[0.875rem]"
-        >
-          Buy now
-        </Link>
+        <div className="flex items-center justify-end gap-2">
+          <Link
+            href="/shop"
+            className={`btn hidden h-10 px-5 text-[0.85rem] sm:inline-flex ${dark ? "btn-ghost" : "border border-navy/30 hover:border-navy"}`}
+          >
+            Shop
+          </Link>
+          <button
+            type="button"
+            onClick={() => cart.open()}
+            aria-label={count ? `Open cart, ${count} item${count === 1 ? "" : "s"}` : "Open cart"}
+            className={`relative grid h-10 w-10 place-items-center rounded-full ${dark ? "hover:bg-vellum/10" : "hover:bg-navy/5"}`}
+          >
+            <svg viewBox="0 0 24 24" className="h-[1.3rem] w-[1.3rem]" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>
+              <path d="M5 8h14l-1.2 11.2a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3L5 8Z" />
+              <path d="M9 8V6.5a3 3 0 0 1 6 0V8" />
+            </svg>
+            {count > 0 && (
+              <span
+                className={`absolute -right-0.5 -top-0.5 grid h-[1.15rem] min-w-[1.15rem] place-items-center rounded-full px-1 text-[0.68rem] font-semibold tabular-nums ${
+                  dark ? "bg-vellum text-ink" : "bg-navy text-paper"
+                }`}
+              >
+                {count}
+              </span>
+            )}
+          </button>
+        </div>
       </nav>
     </header>
+    {/* outside the header: its blur would otherwise trap the full-screen panel */}
+    <CartDrawer />
+    </>
   );
 }

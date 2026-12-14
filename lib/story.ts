@@ -29,7 +29,7 @@ export const STORY: StoryScene[] = [
   { id: "above", name: "From above", at: 13.6, title: "Three expressions. One signature." },
   { id: "close", name: "The close", at: 16.0, title: "Every fragrance has its place." },
   { id: "bag", name: "The bag", at: 18.6, title: "Luxury in every detail." },
-  { id: "final", name: "Yours", at: 21.6, title: "Make it yours.", final: true },
+  { id: "final", name: "Together", at: 21.6, title: "Presented with intention.", final: true },
 ];
 
 export function sceneIndexAt(time: number) {

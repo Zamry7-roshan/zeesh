@@ -1,23 +1,21 @@
 import Link from "next/link";
 import { PRODUCT } from "@/lib/product";
 
+/** Shown with the last scene of the film: name, price and the two next steps. */
 export default function ProductDetails() {
   return (
-    <div className="mx-auto max-w-[34rem]">
-      {/* The description is left for the product page on phones and short screens */}
-      <p className="hidden text-[0.98rem] leading-[1.7] text-smoke sm:block [@media(max-height:620px)]:hidden">
-        {PRODUCT.description}
+    <div className="mt-5 flex flex-col gap-5 md:mt-6">
+      <p className="meta text-smoke">
+        {PRODUCT.name}
+        <span className="mx-3 text-line">|</span>
+        <span className="text-vellum">{PRODUCT.price}</span>
       </p>
-      <div className="mt-3 flex flex-col items-center gap-4 sm:mt-7 sm:flex-row sm:justify-center sm:gap-9">
-        <p className="text-center sm:text-left">
-          <span className="block font-display text-[1.05rem] text-vellum sm:text-[1.15rem]">{PRODUCT.name}</span>
-          <span className="gold-text block font-display text-[1.25rem] sm:text-[1.35rem]">{PRODUCT.price}</span>
-        </p>
-        <Link
-          href={PRODUCT.buyUrl}
-          className="btn-gold w-full max-w-[18rem] rounded-full px-10 py-4 text-center text-[0.95rem] font-semibold tracking-[0.04em] sm:w-auto"
-        >
-          Buy now
+      <div className="flex flex-wrap gap-3">
+        <Link href={PRODUCT.buyUrl} className="btn btn-light">
+          Shop the collection
+        </Link>
+        <Link href="#collection" className="btn btn-ghost">
+          Discover the scents
         </Link>
       </div>
     </div>

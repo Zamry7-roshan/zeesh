@@ -7,7 +7,6 @@ import * as THREE from "three";
 import PerfumeScene from "./PerfumeScene";
 import StoryOverlay, { type StoryOverlayHandle } from "@/components/ui/StoryOverlay";
 import { sceneIndexAt } from "@/lib/story";
-import Monogram from "@/components/ui/Monogram";
 
 export default function Experience() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -36,7 +35,7 @@ export default function Experience() {
     >
       <div className="sticky top-0 h-[100svh] overflow-hidden">
         {/* Shown while loading; the 3D backdrop takes over once the scene is ready */}
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(45%_50%_at_50%_42%,#3a2614_0%,#140d08_58%,#050403_100%)] max-md:bg-[radial-gradient(80%_42%_at_50%_40%,#3a2614_0%,#140d08_58%,#050403_100%)]" />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(45%_50%_at_50%_42%,var(--z-glow)_0%,var(--z-surface)_58%,var(--z-bg)_100%)] max-md:bg-[radial-gradient(80%_42%_at_50%_40%,var(--z-glow)_0%,var(--z-surface)_58%,var(--z-bg)_100%)]" />
 
         {/* The scene fades up from black once the models are ready */}
         <div
@@ -72,16 +71,15 @@ export default function Experience() {
           </Canvas>
         </div>
 
-        {/* Cinematic edge darkening and film grain */}
+        {/* Soft edge darkening */}
         <div aria-hidden className="vignette pointer-events-none absolute inset-0" />
-        <div aria-hidden className="grain pointer-events-none absolute inset-0" />
 
         <StoryOverlay ref={overlayRef} />
 
         {!ready && (
-          <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-5">
-            <Monogram className="h-12 w-12 animate-[breathe_2.4s_ease-in-out_infinite] text-brass" />
-            <p className="text-[0.8125rem] tracking-[0.06em] text-smoke">Preparing the collection</p>
+          <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-4">
+            <p className="font-display text-[1.6rem] tracking-[0.28em] text-vellum animate-[breathe_2.4s_ease-in-out_infinite]">ZEESH</p>
+            <p className="meta text-smoke">Preparing the collection</p>
           </div>
         )}
       </div>

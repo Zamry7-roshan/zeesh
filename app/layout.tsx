@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bodoni_Moda, Hanken_Grotesk, Pinyon_Script } from "next/font/google";
 import "./globals.css";
+import { THEME, THEME_NAME } from "@/lib/theme";
 
 const bodoni = Bodoni_Moda({
   subsets: ["latin"],
@@ -32,12 +33,12 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover", // lets the page use the full screen on notched phones
-  themeColor: "#070504",
+  themeColor: THEME.page,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${bodoni.variable} ${hanken.variable} ${script.variable}`}>
+    <html lang="en" data-theme={THEME_NAME} className={`${bodoni.variable} ${hanken.variable} ${script.variable}`}>
       <body>{children}</body>
     </html>
   );

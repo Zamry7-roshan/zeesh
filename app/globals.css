@@ -1,101 +1,164 @@
 @import "tailwindcss";
 
 /*
- * ZEESH: warm black, amber light, gold lettering.
- * Taken from the bottles: dark glass, a glow of colour, gold print.
+ * ZEESH design system.
+ * Two grounds: a dark one for the 3D film, a light one for the editorial pages.
+ * The active palette is set by THEME_NAME in lib/theme.ts (<html data-theme="...">).
+ *   midnight: midnight blue + porcelain white
+ *   mono:     black + white
  */
+:root,
+[data-theme="midnight"] {
+  /* dark ground */
+  --z-bg: #0a1222;
+  --z-surface: #0f1a30;
+  --z-glow: #1d2b4b;
+  --z-text: #f2f3f6;
+  --z-muted: #8f99ad;
+  --z-accent: #c6d0e2;
+  --z-strong: #ffffff;
+  --z-line: rgb(242 243 246 / 0.14);
+  /* light ground */
+  --z-paper: #eef0f3;
+  --z-paper-2: #e3e7ee;
+  --z-on-paper: #0b1427;
+  --z-on-paper-muted: #5b6579;
+  --z-paper-line: rgb(11 20 39 / 0.12);
+}
+
+[data-theme="mono"] {
+  --z-bg: #0a0a0a;
+  --z-surface: #121212;
+  --z-glow: #2a2a2a;
+  --z-text: #f5f5f5;
+  --z-muted: #9a9a9a;
+  --z-accent: #d6d6d6;
+  --z-strong: #ffffff;
+  --z-line: rgb(245 245 245 / 0.14);
+  --z-paper: #f4f4f4;
+  --z-paper-2: #e8e8e8;
+  --z-on-paper: #0a0a0a;
+  --z-on-paper-muted: #5f5f5f;
+  --z-paper-line: rgb(10 10 10 / 0.12);
+}
+
 @theme inline {
-  --color-ink: #070504;
-  --color-charcoal: #15100c;
-  --color-brass: #c9a258;
-  --color-gold-light: #ecd39c;
-  --color-vellum: #f4ecdd;
-  --color-smoke: #a3978a;
+  /* dark ground */
+  --color-ink: var(--z-bg);
+  --color-charcoal: var(--z-surface);
+  --color-vellum: var(--z-text);
+  --color-smoke: var(--z-muted);
+  --color-brass: var(--z-accent);
+  --color-gold-light: var(--z-strong);
+  --color-line: var(--z-line);
+  /* light ground */
+  --color-paper: var(--z-paper);
+  --color-paper-2: var(--z-paper-2);
+  --color-navy: var(--z-on-paper);
+  --color-slate: var(--z-on-paper-muted);
+  --color-rule: var(--z-paper-line);
 
   --font-display: var(--font-bodoni), "Bodoni 72", Didot, serif;
   --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
 }
 
 html {
-  background: var(--color-ink);
-  color: var(--color-vellum);
+  background: var(--z-bg);
+  color: var(--z-text);
   scroll-behavior: smooth;
   overflow-x: clip;
 }
 
 body {
   font-family: var(--font-sans);
-  font-size: 1.0625rem;
-  line-height: 1.7;
+  font-size: 1rem;
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
 }
 
 ::selection {
-  background: var(--color-brass);
-  color: var(--color-ink);
+  background: var(--z-strong);
+  color: var(--z-bg);
 }
 
 :focus-visible {
-  outline: 1.5px solid var(--color-brass);
+  outline: 1.5px solid currentColor;
   outline-offset: 4px;
   border-radius: 2px;
 }
 
-/* Gold foil lettering, like the bottle labels */
+/* ---------- type ---------- */
+/* small meta text: sentence case, a little tracking, tabular numerals */
+.meta {
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Kept for older markup: now plain white display lettering */
 .gold-text {
-  color: transparent;
-  background-image: linear-gradient(176deg, #f3dda8 0%, #d4ad62 42%, #a9792f 58%, #e6c784 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
+  color: var(--z-strong);
 }
 
-/* Primary button: a gold bar with a slow light sweep on hover */
-.btn-gold {
-  position: relative;
-  overflow: hidden;
-  background-image: linear-gradient(180deg, #e9cd8f 0%, #c9a258 55%, #a77c35 100%);
-  color: #1a1008;
-  box-shadow: 0 0 0 1px rgb(255 230 180 / 0.25) inset, 0 10px 40px -12px rgb(201 162 88 / 0.55);
-  transition: box-shadow 0.4s ease, transform 0.4s ease;
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  height: 3rem;
+  padding: 0 1.6rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
 }
-.btn-gold::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.45) 50%, transparent 70%);
-  transform: translateX(-120%);
-  transition: transform 0.9s ease;
+/* on dark */
+.btn-light {
+  background: var(--z-strong);
+  color: var(--z-bg);
 }
-.btn-gold:hover::after {
-  transform: translateX(120%);
+.btn-light:hover {
+  background: var(--z-accent);
 }
-.btn-gold:hover {
-  box-shadow: 0 0 0 1px rgb(255 230 180 / 0.4) inset, 0 14px 50px -10px rgb(201 162 88 / 0.75);
+.btn-ghost {
+  border: 1px solid color-mix(in oklab, var(--z-text) 35%, transparent);
+  color: var(--z-text);
+}
+.btn-ghost:hover {
+  border-color: var(--z-text);
+}
+/* on light */
+.btn-dark {
+  background: var(--z-on-paper);
+  color: var(--z-paper);
+}
+.btn-dark:hover {
+  background: color-mix(in oklab, var(--z-on-paper) 85%, white);
+}
+/* older names, mapped */
+.btn-gold { background: var(--z-strong); color: var(--z-bg); }
+.btn-line { border: 1px solid color-mix(in oklab, var(--z-text) 35%, transparent); color: var(--z-text); }
+
+/* text link with a hairline that grows on hover */
+.link {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0% 1px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  transition: background-size 0.35s ease;
+}
+.link:hover {
+  background-size: 100% 1px;
 }
 
-/* Secondary: hairline gold outline */
-.btn-line {
-  border: 1px solid rgb(201 162 88 / 0.55);
-  color: var(--color-gold-light);
-  transition: background-color 0.4s ease, color 0.4s ease, border-color 0.4s ease;
-}
-.btn-line:hover {
-  background-color: rgb(201 162 88 / 0.12);
-  border-color: var(--color-brass);
-}
-
-/* Cinematic edge darkening over the 3D scene */
+/* ---------- 3D frame ---------- */
 .vignette {
   background:
-    radial-gradient(120% 90% at 50% 42%, transparent 55%, rgb(4 3 2 / 0.75) 100%),
-    linear-gradient(180deg, rgb(4 3 2 / 0.55) 0%, transparent 16%, transparent 62%, rgb(4 3 2 / 0.85) 100%);
-}
-
-/* Still film grain over the scene */
-.grain {
-  opacity: 0.045;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    radial-gradient(120% 90% at 50% 42%, transparent 62%, color-mix(in oklab, var(--z-bg) 65%, transparent) 100%),
+    linear-gradient(180deg, color-mix(in oklab, var(--z-bg) 55%, transparent) 0%, transparent 14%, transparent 62%, color-mix(in oklab, var(--z-bg) 88%, transparent) 100%);
 }
 
 @keyframes scrollhint {
@@ -104,12 +167,11 @@ body {
 }
 
 @keyframes breathe {
-  0%, 100% { opacity: 0.45; }
+  0%, 100% { opacity: 0.4; }
   50% { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
-  .btn-gold::after { display: none; }
 }

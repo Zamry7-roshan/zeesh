@@ -3,6 +3,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { TRUNK, type TrunkRig } from "./trunkRig";
 import type { SmokeControls } from "./Smoke";
+import { THEME } from "@/lib/theme";
 
 gsap.registerPlugin(ScrollTrigger);
 // Phones resize the viewport when the address bar shows/hides; don't
@@ -67,13 +68,13 @@ type Options = {
   onTime: (time: number, duration: number) => void;
 };
 
-/** Smoke colours through the story: amber, then each perfume, then gold. */
+/** Smoke colours through the story: the theme colour, a soft hint of each perfume, then back. */
 const SMOKE = {
-  amber: "#d8a25c",
-  white: "#cfc9c0",
-  orange: "#ff8a3a",
-  purple: "#a46cf0",
-  gold: "#e3b56e",
+  amber: THEME.smoke,
+  white: THEME.smokeWhite,
+  orange: THEME.smokeOrange,
+  purple: THEME.smokePurple,
+  gold: THEME.smoke,
 };
 const rgb = (hex: string) => {
   const c = new THREE.Color(hex);
