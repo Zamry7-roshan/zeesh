@@ -15,6 +15,7 @@ import { addBottleLabels } from "@/components/three/bottleLabels";
 
 const TRUNK_URL = "/models/elegant_essence_trunk.glb";
 const SPACING = 6.6; // cm between bottles
+const SPACING_NARROW = 5.3; // closer on phones, so the next bottles peek in at the edges
 const BOTTLE_FLOOR = -2.95; // cm: bottles stand on this line
 
 /**
@@ -57,11 +58,39 @@ function placeRig(rig: BottleRig, p: { x: number; z: number; ry: number; s: numb
   rig.pivot.scale.setScalar(p.s);
 }
 
+/**
+ * Distance that fits the carousel to its box: tall enough for the front bottle
+ * with some air, wide enough to show it with the neighbours peeking in.
+ * Phones (narrow) get the same framing instead of a tiny bottle.
+ */
+function fitCamera(camera: THREE.Camera, width: number, height: number) {
+  const aspect = width / Math.max(height, 1);
+  const t = Math.tan(THREE.MathUtils.degToRad(15)); // half of fov 30
+  const byHeight = 4.7 / t; // ~9.4 cm visible from top to bottom
+  const byWidth = (SPACING * 1.15) / 2 / (t * aspect);
+  camera.position.set(0, 0.4, Math.max(byHeight, byWidth));
+  camera.lookAt(0, 0, 0);
+}
+
+function FitCamera() {
+  const camera = useThree((s) => s.camera);
+  const width = useThree((s) => s.size.width);
+  const height = useThree((s) => s.size.height);
+  const invalidate = useThree((s) => s.invalidate);
+  useLayoutEffect(() => {
+    fitCamera(camera, width, height);
+    invalidate();
+  }, [camera, width, height, invalidate]);
+  return null;
+}
+
 type SceneProps = { active: number; onSelect: (index: number) => void };
 
 function Bottles({ active, onSelect }: SceneProps) {
   const { scene } = useGLTF(TRUNK_URL);
   const invalidate = useThree((s) => s.invalidate);
+  const narrow = useThree((s) => s.size.width / Math.max(s.size.height, 1) < 1.1);
+  const spacing = narrow ? SPACING_NARROW : SPACING;
 
   const rigs = useMemo(
     () =>
@@ -86,7 +115,7 @@ function Bottles({ active, onSelect }: SceneProps) {
     const tweens = rigs.map((rig, i) => {
       const offset = i - active;
       const target = {
-        x: offset * SPACING,
+        x: offset * spacing,
         z: -Math.abs(offset) * 2.4,
         ry: offset * -0.38,
         s: offset === 0 ? 1 : 0.84,
@@ -108,7 +137,7 @@ function Bottles({ active, onSelect }: SceneProps) {
       });
     });
     return () => tweens.forEach((t) => t.kill());
-  }, [active, rigs, invalidate]);
+  }, [active, rigs, invalidate, spacing]);
 
   return (
     <group position={[0, BOTTLE_FLOOR + 2.9, 0]}>
@@ -134,9 +163,10 @@ function BottleCarousel({ active, onSelect }: SceneProps) {
     <Canvas
       frameloop="demand"
       dpr={mobile ? [1, 1.25] : [1, 1.5]}
-      camera={{ position: [0, 0.4, mobile ? 21 : 17], fov: 30, near: 0.5, far: 80 }}
+      camera={{ position: [0, 0.4, 17], fov: 30, near: 0.5, far: 80 }}
       gl={{ antialias: true, alpha: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
     >
+      <FitCamera />
       <ambientLight intensity={0.35} />
       <spotLight position={[4, 14, 10]} angle={0.45} penumbra={0.85} intensity={600} distance={60} color="#fff3e2" />
       <directionalLight position={[-6, 3, -6]} intensity={1.4} color="#cdd6ff" />
