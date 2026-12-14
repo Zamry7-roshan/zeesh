@@ -97,7 +97,11 @@ const INTERIOR_MATERIALS = new Set([
  * their natural variation); every gold part stays exactly as it was.
  * A fine pebbled grain and a soft waxy sheen make it read as real leather.
  */
+<<<<<<< HEAD
 export const LEATHER_COLOR = "#011d42"; // deep red. Brighter red: "#a3261f". Oxblood: "#5a1416". Cognac: "#8f4d2a".
+=======
+export const LEATHER_COLOR = "#490103"; // deep red. Brighter red: "#a3261f". Oxblood: "#5a1416". Cognac: "#8f4d2a".
+>>>>>>> acab3d8a85200f1c78e68b739704ff367a60730c
 const LEATHER_MATERIALS = new Set(["BODY_2", "BODY_3", "BODY_4"]);
 /** Trim material: keeps its own colour, only made less shiny. */
 const SATIN_ONLY = new Set(["SIDE_COVER"]);
