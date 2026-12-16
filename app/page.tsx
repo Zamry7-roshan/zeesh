@@ -6,6 +6,10 @@ import Collection from "@/components/sections/Collection";
 import TheSet from "@/components/sections/TheSet";
 import Purchase from "@/components/sections/Purchase";
 import Footer from "@/components/sections/Footer";
+import { expectScene } from "@/lib/loading";
+
+// This page opens on the 3D film: the site preloader waits for it.
+if (typeof window !== "undefined" && window.location.pathname === "/") expectScene();
 
 // The 3D film loads only in the browser; a quiet screen holds its place meanwhile.
 const Experience = dynamic(() => import("@/components/three/Experience"), {

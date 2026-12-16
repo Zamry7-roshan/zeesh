@@ -20,6 +20,8 @@ import { SmokeLayer, usePointer, useSmokeControls } from "./Smoke";
 
 export const BOX_URL = "/models/elegant_essence_trunk.glb";
 export const BAG_URL = "/models/paper-bag.glb";
+/** Studio lighting map, served from this site (not a third-party CDN). */
+export const STUDIO_HDR = "/hdri/studio_small_03_1k.hdr";
 
 /** Light colours that tell the three bottles apart in the showcase. */
 const TINTS = [
@@ -357,7 +359,7 @@ export default function PerfumeScene({ sectionRef, onTime, onReady }: Props) {
       />
       <directionalLight position={[-3, 1.5, -3]} intensity={mobile ? 1.0 : 1.5} color="#cdd6ff" />
       {!mobile && <directionalLight position={[3, 2, 2]} intensity={0.8} color="#ffe9c9" />}
-      <Environment preset="studio" />
+      <Environment files={STUDIO_HDR} />
       <Backdrop />
       <GoldDust count={mobile ? 60 : 140} motion={motion} />
 
