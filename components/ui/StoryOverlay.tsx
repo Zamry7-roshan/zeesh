@@ -25,6 +25,7 @@ const StoryOverlay = forwardRef<StoryOverlayHandle>(function StoryOverlay(_, ref
   const kickerRef = useRef<HTMLParagraphElement>(null);
   const notesRef = useRef<HTMLParagraphElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
+  const hintTextRef = useRef<HTMLSpanElement>(null);
   const detailsRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLSpanElement>(null);
   const current = useRef(0);
@@ -42,6 +43,7 @@ const StoryOverlay = forwardRef<StoryOverlayHandle>(function StoryOverlay(_, ref
       notesRef.current.hidden = !scene.notes;
     }
     if (hintRef.current) hintRef.current.hidden = !scene.hint;
+    if (hintTextRef.current) hintTextRef.current.textContent = scene.hint ?? "";
     if (detailsRef.current) detailsRef.current.hidden = !scene.final;
   };
 
@@ -91,7 +93,9 @@ const StoryOverlay = forwardRef<StoryOverlayHandle>(function StoryOverlay(_, ref
         <div className="flex w-full items-end justify-between gap-8">
           {/* caption block */}
           <div ref={blockRef} aria-live="polite" className="w-full max-w-[34rem]">
-            <p ref={kickerRef} hidden className="meta mb-3 text-brass md:mb-4" />
+            <p ref={kickerRef} hidden={!first.caption} className="meta mb-3 text-brass md:mb-4">
+              {first.caption}
+            </p>
             {/* the mask: the headline wipes in and out of this line */}
             <h2 className="overflow-hidden pb-1 font-display text-[clamp(1.75rem,6.6vw,2.4rem)] leading-[1.08] text-vellum md:text-[clamp(2.2rem,3.4vw,3.4rem)] [@media(max-height:520px)]:text-[1.6rem]">
               <span ref={titleRef} className="block">
@@ -103,7 +107,7 @@ const StoryOverlay = forwardRef<StoryOverlayHandle>(function StoryOverlay(_, ref
               <span className="relative block h-8 w-px overflow-hidden bg-line">
                 <span className="absolute inset-x-0 top-0 h-3 animate-[scrollhint_2.2s_ease-in-out_infinite] bg-vellum/80" />
               </span>
-              Scroll to open
+              <span ref={hintTextRef}>{first.hint}</span>
             </div>
             <div ref={detailsRef} hidden className="pointer-events-auto">
               <ProductDetails />
