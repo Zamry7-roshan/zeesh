@@ -48,7 +48,8 @@ export default function Navigation({ tone }: Props) {
         dark ? "bg-gradient-to-b from-ink/85 to-transparent text-vellum" : "border-b border-rule bg-paper text-navy"
       }`}
     >
-      <nav className="mx-auto grid h-16 max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center px-5 md:h-20 md:px-10">
+      {/* Phones: logo left, actions right. Desktop: links | centred logo | actions. */}
+      <nav className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-5 md:grid md:h-20 md:grid-cols-[1fr_auto_1fr] md:px-10">
         <div className="hidden items-center gap-8 md:flex">
           {links.map((l) => (
             <Link key={l.href} href={l.href} className={`link meta ${dark ? "text-vellum/75 hover:text-vellum" : "text-slate hover:text-navy"}`}>
@@ -56,7 +57,6 @@ export default function Navigation({ tone }: Props) {
             </Link>
           ))}
         </div>
-        <span className="md:hidden" />
 
         <Link href="/" className="font-display text-[1.35rem] leading-none tracking-[0.28em] md:text-[1.6rem]">
           ZEESH
