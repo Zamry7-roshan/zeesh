@@ -9,11 +9,17 @@ import StoryOverlay, { type StoryOverlayHandle } from "@/components/ui/StoryOver
 import { sceneIndexAt } from "@/lib/story";
 import { markSceneReady, reportProgress } from "@/lib/loading";
 
-/** Passes real asset-loading progress (models, lighting) to the site preloader. */
-function ProgressReporter() {
-  const progress = useProgress((s) => s.progress);
-  useEffect(() => reportProgress(progress), [progress]);
-  return null;
+/**
+ * Passes real asset-loading progress (models, lighting) to the site preloader.
+ * Subscribes to drei's loading store directly instead of through the hook:
+ * loaders report while a component is rendering, and the hook would turn
+ * that into a React update in the middle of someone else's render.
+ */
+function useReportProgress() {
+  useEffect(() => {
+    reportProgress(useProgress.getState().progress);
+    return useProgress.subscribe((s) => reportProgress(s.progress));
+  }, []);
 }
 
 export default function Experience() {
@@ -27,6 +33,7 @@ export default function Experience() {
     overlayRef.current?.show(sceneIndexAt(time));
     overlayRef.current?.setProgress(duration ? time / duration : 0);
   }, []);
+  useReportProgress();
   const handleReady = useCallback(() => {
     setReady(true);
     // Let the GPU upload and draw the first frames before the curtain parts.
@@ -73,7 +80,6 @@ export default function Experience() {
               flipflops={3}
               onFallback={() => setDpr(1)}
             />
-            <ProgressReporter />
             <Suspense fallback={null}>
               <PerfumeScene
                 sectionRef={sectionRef}
