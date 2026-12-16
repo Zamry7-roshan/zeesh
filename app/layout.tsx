@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Bodoni_Moda, Hanken_Grotesk, Pinyon_Script } from "next/font/google";
 import "./globals.css";
 import { THEME, THEME_NAME } from "@/lib/theme";
+import Preloader from "@/components/ui/Preloader";
 
 const bodoni = Bodoni_Moda({
   subsets: ["latin"],
@@ -39,7 +40,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" data-theme={THEME_NAME} className={`${bodoni.variable} ${hanken.variable} ${script.variable}`}>
-      <body>{children}</body>
+      <body>
+        <Preloader />
+        {children}
+      </body>
     </html>
   );
 }

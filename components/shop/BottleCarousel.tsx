@@ -14,6 +14,7 @@ import { applyBottleFinish } from "@/components/three/bottleFinish";
 import { addBottleLabels } from "@/components/three/bottleLabels";
 
 const TRUNK_URL = "/models/elegant_essence_trunk.glb";
+const STUDIO_HDR = "/hdri/studio_small_03_1k.hdr";
 const SPACING = 6.6; // cm between bottles
 const SPACING_NARROW = 5.3; // closer on phones, so the next bottles peek in at the edges
 const BOTTLE_FLOOR = -2.95; // cm: bottles stand on this line
@@ -170,7 +171,7 @@ function BottleCarousel({ active, onSelect }: SceneProps) {
       <ambientLight intensity={0.35} />
       <spotLight position={[4, 14, 10]} angle={0.45} penumbra={0.85} intensity={600} distance={60} color="#fff3e2" />
       <directionalLight position={[-6, 3, -6]} intensity={1.4} color="#cdd6ff" />
-      <Environment preset="studio" />
+      <Environment files={STUDIO_HDR} />
       <Suspense fallback={null}>
         <Bottles active={active} onSelect={onSelect} />
       </Suspense>

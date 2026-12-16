@@ -1,12 +1,20 @@
 "use client";
 
-import { Suspense, useCallback, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { PerformanceMonitor } from "@react-three/drei";
+import { PerformanceMonitor, useProgress } from "@react-three/drei";
 import * as THREE from "three";
 import PerfumeScene from "./PerfumeScene";
 import StoryOverlay, { type StoryOverlayHandle } from "@/components/ui/StoryOverlay";
 import { sceneIndexAt } from "@/lib/story";
+import { markSceneReady, reportProgress } from "@/lib/loading";
+
+/** Passes real asset-loading progress (models, lighting) to the site preloader. */
+function ProgressReporter() {
+  const progress = useProgress((s) => s.progress);
+  useEffect(() => reportProgress(progress), [progress]);
+  return null;
+}
 
 export default function Experience() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -19,7 +27,11 @@ export default function Experience() {
     overlayRef.current?.show(sceneIndexAt(time));
     overlayRef.current?.setProgress(duration ? time / duration : 0);
   }, []);
-  const handleReady = useCallback(() => setReady(true), []);
+  const handleReady = useCallback(() => {
+    setReady(true);
+    // Let the GPU upload and draw the first frames before the curtain parts.
+    requestAnimationFrame(() => requestAnimationFrame(() => markSceneReady()));
+  }, []);
 
   const mobile = typeof window !== "undefined" && window.innerWidth < 768;
   // Resolution adapts to the device: starts sharp, steps down if frames drop.
@@ -61,6 +73,7 @@ export default function Experience() {
               flipflops={3}
               onFallback={() => setDpr(1)}
             />
+            <ProgressReporter />
             <Suspense fallback={null}>
               <PerfumeScene
                 sectionRef={sectionRef}
